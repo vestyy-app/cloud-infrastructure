@@ -92,7 +92,10 @@ module "backend" {
   service_role_name     = module.service_role.instance_profile_name
   health_check_path     = var.backend_health_check_path
   health_check_matcher  = var.backend_health_check_matcher
-  acm_certificate_arn   = var.acm_certificate_arn
+  https_enabled         = true
+  acm_certificate_arn   = aws_acm_certificate_validation.backend.certificate_arn
+  cloudfront_only       = true
+  origin_verify_header  = random_password.backend_origin.result
   environment_variables = local.backend_environment
   secret_names          = module.app_config.secret_names
   secret_name_prefix    = var.secret_name_prefix

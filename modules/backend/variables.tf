@@ -76,6 +76,25 @@ variable "acm_certificate_arn" {
   default     = ""
 }
 
+variable "https_enabled" {
+  description = "Explicit HTTPS switch when the certificate ARN is not known until apply. Null infers it from acm_certificate_arn."
+  type        = bool
+  default     = null
+}
+
+variable "cloudfront_only" {
+  description = "Allow only CloudFront origin-facing HTTPS traffic and require the origin verification header."
+  type        = bool
+  default     = false
+}
+
+variable "origin_verify_header" {
+  description = "Secret value of X-Vestyy-Origin-Verify sent by our CloudFront distribution."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
 variable "environment_variables" {
   description = "Non-secret environment variables for the app container."
   type        = map(string)

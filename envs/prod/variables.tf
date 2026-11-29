@@ -134,10 +134,21 @@ variable "backend_health_check_matcher" {
   default     = "200-399"
 }
 
-variable "acm_certificate_arn" {
-  description = "ACM certificate ARN for the HTTPS listener. Empty = HTTP only."
+variable "backend_domain_name" {
+  description = "Production backend hostname served over HTTPS through CloudFront."
   type        = string
-  default     = ""
+  default     = "api.vestyy.com"
+
+  validation {
+    condition     = endswith(var.backend_domain_name, ".${var.backend_hosted_zone_name}")
+    error_message = "backend_domain_name must be a subdomain of backend_hosted_zone_name."
+  }
+}
+
+variable "backend_hosted_zone_name" {
+  description = "Existing public Route 53 hosted zone; its registration and unrelated DNS records stay externally managed."
+  type        = string
+  default     = "vestyy.com"
 }
 
 variable "backend_environment" {

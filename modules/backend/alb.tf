@@ -1,5 +1,5 @@
 locals {
-  has_certificate = var.acm_certificate_arn != ""
+  has_certificate = var.https_enabled == null ? var.acm_certificate_arn != "" : var.https_enabled
 }
 
 resource "aws_lb" "this" {
@@ -76,8 +76,49 @@ resource "aws_lb_listener" "https" {
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = var.acm_certificate_arn
 
-  default_action {
+  dynamic "default_action" {
+    for_each = var.cloudfront_only ? [] : [1]
+    content {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.this.arn
+    }
+  }
+
+  dynamic "default_action" {
+    for_each = var.cloudfront_only ? [1] : []
+    content {
+      type = "fixed-response"
+      fixed_response {
+        content_type = "text/plain"
+        message_body = "Forbidden"
+        status_code  = "403"
+      }
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = !var.cloudfront_only || var.origin_verify_header != null
+      error_message = "CloudFront-only access requires an origin verification header."
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "cloudfront" {
+  count = var.cloudfront_only ? 1 : 0
+
+  listener_arn = aws_lb_listener.https[0].arn
+  priority     = 1
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.this.arn
+  }
+
+  condition {
+    http_header {
+      http_header_name = "X-Vestyy-Origin-Verify"
+      values           = [var.origin_verify_header]
+    }
   }
 }
