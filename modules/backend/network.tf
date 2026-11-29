@@ -48,6 +48,8 @@ resource "aws_security_group" "alb" {
 }
 
 resource "aws_security_group_rule" "alb_http_in" {
+  count = var.cloudfront_only ? 0 : 1
+
   type              = "ingress"
   security_group_id = aws_security_group.alb.id
   from_port         = 80
@@ -57,16 +59,27 @@ resource "aws_security_group_rule" "alb_http_in" {
   description       = "HTTP from the internet"
 }
 
+moved {
+  from = aws_security_group_rule.alb_http_in
+  to   = aws_security_group_rule.alb_http_in[0]
+}
+
+data "aws_ec2_managed_prefix_list" "cloudfront" {
+  count = var.cloudfront_only ? 1 : 0
+  name  = "com.amazonaws.global.cloudfront.origin-facing"
+}
+
 resource "aws_security_group_rule" "alb_https_in" {
-  count = var.acm_certificate_arn != "" ? 1 : 0
+  count = local.has_certificate ? 1 : 0
 
   type              = "ingress"
   security_group_id = aws_security_group.alb.id
   from_port         = 443
   to_port           = 443
   protocol          = "tcp"
-  cidr_blocks       = ["0.0.0.0/0"]
-  description       = "HTTPS from the internet"
+  cidr_blocks       = var.cloudfront_only ? null : ["0.0.0.0/0"]
+  prefix_list_ids   = var.cloudfront_only ? [data.aws_ec2_managed_prefix_list.cloudfront[0].id] : null
+  description       = "HTTPS from permitted clients"
 }
 
 resource "aws_security_group_rule" "alb_all_out" {

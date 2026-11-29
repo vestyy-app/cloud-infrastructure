@@ -7,8 +7,11 @@
 # backend_max_capacity  = 4
 # backend_image_tag     = "latest"
 
-# HTTPS for the ALB. Leave unset for HTTP-only.
-# acm_certificate_arn   = "arn:aws:acm:ca-central-1:123456789012:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+# Production HTTPS: Terraform always creates/DNS-validates both ACM certificates
+# and publishes api.vestyy.com -> CloudFront -> HTTPS ALB.
+# backend_domain_name      = "api.vestyy.com"
+# backend_hosted_zone_name = "vestyy.com"
+# Certificate ARNs are wired internally; no certificate inputs are needed.
 
 # Set once the image-optimizer code repo pushes an image to ECR.
 # image_optimizer_image_uri = "123456789012.dkr.ecr.ca-central-1.amazonaws.com/vestio/image-optimizer:latest"

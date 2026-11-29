@@ -33,6 +33,31 @@ output "backend_alb_dns_name" {
   value       = module.backend.alb_dns_name
 }
 
+output "backend_url" {
+  description = "Public production backend URL through CloudFront."
+  value       = "https://${var.backend_domain_name}"
+}
+
+output "backend_cloudfront_distribution_id" {
+  description = "CloudFront distribution serving the production backend."
+  value       = aws_cloudfront_distribution.backend.id
+}
+
+output "backend_cloudfront_domain_name" {
+  description = "CloudFront DNS target; clients should use backend_url so Host matches the ALB certificate."
+  value       = aws_cloudfront_distribution.backend.domain_name
+}
+
+output "backend_acm_certificate_arn" {
+  description = "Regional ACM certificate used by the backend ALB."
+  value       = aws_acm_certificate_validation.backend.certificate_arn
+}
+
+output "backend_cloudfront_acm_certificate_arn" {
+  description = "ACM certificate in us-east-1 used by CloudFront."
+  value       = aws_acm_certificate_validation.backend_edge.certificate_arn
+}
+
 output "cognito_user_pool_id" {
   description = "Prod Cognito user pool ID."
   value       = module.cognito.user_pool_id

@@ -6,5 +6,9 @@ terraform {
       source  = "hashicorp/aws"
       version = "6.12.0" # AppSync Events resources; review v6 changes in plans.
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "3.7.2"
+    }
   }
 }

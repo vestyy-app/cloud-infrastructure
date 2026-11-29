@@ -295,7 +295,7 @@ logging to `/var/log/vestio-backend`.
   Actuator yet; if Spring Security rejects unauthenticated probes, set
   `backend_health_check_matcher = "200-403"` (untracked tfvars or `TF_VAR_*`), or add
   Actuator and point `backend_health_check_path` at `/actuator/health`.
-- **HTTPS:** set `acm_certificate_arn` to enable the 443 listener and redirect 80→443.
+- **HTTPS:** production uses `api.vestyy.com` through CloudFront, with HTTPS to the ALB (see below).
 - **Secrets:** `backend_environment` is for non-secret values only (it is merged
   with `public_environment`). Runtime secrets are fetched from Secrets Manager at
   boot (see the secrets section above). The `CONTAINER_ENV_NAME = "SECRET_KEY"`
@@ -305,6 +305,72 @@ logging to `/var/log/vestio-backend`.
   and the same maps drive the launch template and the instance-role read
   permissions. Dev has no ASG yet, so there they drive IAM only. Never add
   secret values to tfvars, CI variables, or the launch template.
+
+### Production backend domain and CloudFront
+
+Production traffic follows `https://api.vestyy.com` → CloudFront → HTTPS ALB →
+backend ASG. Dev is unchanged and has no backend ALB/ASG or domain records.
+
+`envs/prod/backend_edge.tf` looks up the **existing public hosted zone** for
+`vestyy.com`; it does not manage the domain registration, recreate the zone, or
+change unrelated DNS records. The domain's registered nameservers must delegate
+to this hosted zone, and ACM validation requires public DNS to resolve correctly.
+
+Terraform always requests two DNS-validated ACM certificates for
+`api.vestyy.com`: one in `ca-central-1` (the ALB region) and one in `us-east-1`
+(required by CloudFront). A single validation CNAME is shared by both certificates
+in the same AWS account. Keep it for automatic renewal. The A and AAAA alias
+records point the API hostname to CloudFront after deployment.
+
+The configuration is controlled by these production variables:
+
+| Variable | Default / behavior |
+|---|---|
+| `backend_domain_name` | `api.vestyy.com` |
+| `backend_hosted_zone_name` | `vestyy.com`, an existing public zone |
+
+No certificate ARNs are supplied by users or CI. Terraform creates both
+certificates, waits for DNS validation, and wires their ARNs into the ALB and
+CloudFront. The ARNs are exported as `backend_acm_certificate_arn` and
+`backend_cloudfront_acm_certificate_arn` for inspection. Any pre-existing ACM
+validation CNAME must be explicitly reconciled before apply; Terraform does not
+silently overwrite existing DNS records.
+
+CloudFront redirects HTTP to HTTPS and allows all API methods. Its managed
+`CachingDisabled` policy and zero error-cache TTLs prevent response caching;
+`AllViewer` forwards authentication headers, cookies, query strings, and `Host`.
+Forwarding the API hostname is required for origin certificate validation while
+connecting to the ALB's AWS DNS name. Clients should use `backend_url`, not the
+raw CloudFront hostname. Edge locations use `PriceClass_100` (North America and
+Europe); users elsewhere can still connect. CloudFront adds usage charges.
+
+The ALB accepts HTTPS only from the AWS-managed CloudFront origin-facing prefix
+list. Port 80 ingress is removed. Its HTTPS listener returns 403 unless the
+request contains our distribution's generated verification header. The random
+header value is sensitive and stored in Terraform state; do not publish it or
+saved plans. This prevents another CloudFront distribution from bypassing ours.
+The ALB-to-instance hop remains HTTP inside the VPC, restricted by security groups.
+
+The deployment identity needs permissions for Route 53 records/zone lookup,
+ACM in both regions, CloudFront, and the existing ALB/security-group operations.
+Certificate validation and CloudFront deployment can take several minutes.
+Changing ALB ingress can briefly interrupt direct clients during migration;
+switch application configuration to `backend_url` and review the full prod plan.
+Apply still requires explicit approval under the policy above.
+
+Plan-only tests use mock providers and require no AWS credentials:
+
+```bash
+terraform -chdir=envs/prod init -backend=false -input=false
+terraform -chdir=envs/prod test -no-color
+terraform -chdir=modules/backend init -backend=false -input=false
+terraform -chdir=modules/backend test -no-color
+```
+
+After an approved deployment, verify `backend_url` over HTTPS, HTTP redirection,
+authenticated requests and CORS preflight, and that direct ALB requests cannot
+reach the application. Update backend CORS/frontend API settings separately if
+their current hostname allowlists require it.
 
 ## Folder placeholders
 
