@@ -1,9 +1,11 @@
-# Optional overrides for the dev environment. All non-secret defaults are
-# baked into envs/dev/variables.tf, so this file is NOT required.
-# Copy to terraform.tfvars (gitignored) and adjust if needed.
+# Non-secret release tags tracked in envs/dev/terraform.tfvars.
+# The Lambda and backend release pipelines open PRs updating their own tags.
+image_optimizer_image_tag = "1.7.0"
+backend_image_tag         = "1.20.0"
 
+# Dev tracks the backend release only; it does not provision backend servers.
+# Production promotion sets backend_image_tag separately in the prod environment.
+
+# Optional infrastructure overrides:
 # bucket_name = "vestio-dev-assets"
 # queue_name  = "vestio-dev-image-optimizer"
-
-# Set once the image-optimizer code repo pushes an image to ECR.
-# image_optimizer_image_uri = "123456789012.dkr.ecr.ca-central-1.amazonaws.com/vestio/dev-image-optimizer:latest"

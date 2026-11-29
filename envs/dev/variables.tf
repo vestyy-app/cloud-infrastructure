@@ -84,6 +84,18 @@ variable "external_secrets" {
   }
 }
 
+# Release tracking only: dev does not provision backend servers.
+variable "backend_image_tag" {
+  description = "Released backend image tag tracked by dev. Production promotion sets backend_image_tag separately in prod."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", var.backend_image_tag))
+    error_message = "backend_image_tag must be a released semantic version such as 1.20.0."
+  }
+}
+
 # --- Shared ECR repositories (manually managed) ---------------------------
 
 variable "backend_ecr_repository_uri" {
