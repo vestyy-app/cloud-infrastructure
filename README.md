@@ -6,7 +6,7 @@ Terraform-managed AWS infrastructure for Vestio, in **ca-central-1**.
 
 ```
 modules/
-  storage/                 single S3 bucket + versioning, encryption, CORS, lifecycle, folder placeholders
+  storage/                 single S3 bucket + versioning, encryption, CORS, lifecycle, image access policy
   queue/                   SQS queue + DLQ (redrive, SSE, long polling)
   registry/                ECR repositories (scan-on-push, lifecycle policies)
   image_optimizer_lambda/  container-image Lambda + IAM + SQS event source mapping
@@ -309,7 +309,7 @@ logging to `/var/log/vestio-backend`.
 ### Production backend domain and CloudFront
 
 Production traffic follows `https://api.vestyy.com` → CloudFront → HTTPS ALB →
-backend ASG. Dev is unchanged and has no backend ALB/ASG or domain records.
+backend ASG. Dev has no backend ALB/ASG or backend domain records.
 
 `envs/prod/backend_edge.tf` looks up the **existing public hosted zone** for
 `vestyy.com`; it does not manage the domain registration, recreate the zone, or
@@ -372,7 +372,53 @@ authenticated requests and CORS preflight, and that direct ALB requests cannot
 reach the application. Update backend CORS/frontend API settings separately if
 their current hostname allowlists require it.
 
-## Folder placeholders
+## Assets through CloudFront
+
+Both environments always create a dedicated CloudFront distribution for their
+application assets bucket; there is no enable/disable flag:
+
+| Environment | Bucket | Public image base URL |
+|---|---|---|
+| prod | `vestio-assets` | `https://static.vestyy.com` |
+| dev | `vestio-dev-assets` | `https://dev.static.vestyy.com` |
+
+Each environment’s `assets_edge.tf` provisions
+a DNS-validated ACM certificate in `us-east-1` and A/AAAA aliases in the existing
+`vestyy.com` Route 53 zone pointing to the assets distribution. Keep the ACM
+validation CNAME for renewal. Existing DNS records must be reconciled before
+apply; Terraform does not silently overwrite them. The Terraform state bucket
+is not an application origin.
+
+CloudFront signs S3 requests with Origin Access Control (OAC). Each assets
+bucket blocks all public access and grants only this distribution `GetObject`
+for the existing listing rendition and profile-image patterns. Other objects,
+including unrelated `users/` files and `static/`, are not exposed. Authenticated
+backend/Lambda S3 access and presigned S3 uploads continue to use the bucket.
+CloudFront accepts GET/HEAD only and redirects HTTP to HTTPS.
+
+**Migration requirement before applying:** update the application's public image
+URL generation to use its environment’s `assets_url` output plus the unchanged
+S3 object key.
+Existing anonymous S3 image URLs will return 403 once this change is applied;
+this repository does not change application code or stored URLs. For a staged
+rollout, deploy the distribution and migrate image URLs before removing the
+existing public S3 grants. Review and explicitly approve that rollout plan.
+
+The cache varies by `Origin` for S3 CORS responses, forwards no viewer cookies or
+query strings, and caches successful responses for one day by default, respecting
+origin cache headers up to one year (minimum TTL zero). Use new object keys when
+replacing images, or invalidate their paths using `assets_cloudfront_distribution_id`.
+Private S3 presigned download URLs must continue to use S3 directly; they cannot
+be converted into public CloudFront URLs. CloudFront adds usage charges.
+
+Plan-only storage access tests (no AWS credentials required):
+
+```bash
+terraform -chdir=modules/storage init -backend=false
+terraform -chdir=modules/storage test -no-color
+```
+
+## S3 folder placeholders
 
 S3 has no real folders; zero-byte `static/`, `listings/`, `users/` objects are created
 only so the prefixes render in the console. Disable with
@@ -380,7 +426,7 @@ only so the prefixes render in the console. Disable with
 
 ## Cost notes
 
-- Listing WebP images and thumbnails are publicly readable through the assets bucket policy. Public ACLs are blocked.
+- Listing WebP images and thumbnails are served through CloudFront in both environments. Public ACLs are blocked.
 - Noncurrent object versions expire after 90 days (`noncurrent_version_expiration_days`).
 - ASG defaults: 1–4 × `t3.small`, CPU target tracking at 60%.
 - Dev has **no** EC2/ALB; realtime adds usage-based AppSync and CloudWatch costs.
@@ -541,8 +587,9 @@ before apply. The local helper and validation tests perform no SSM writes.
 
 User images reuse the existing environment assets bucket (`vestio-dev-assets`
 or `vestio-assets`), under `users/{userId}/profile/{randomUuid}.{jpg|png|webp}`.
-The storage bucket policy grants public `GetObject` only for these image paths,
-in addition to the existing listing-image paths. Other user assets remain private.
+The storage bucket policy grants `GetObject` only for these image paths,
+in addition to the existing listing-image paths, through CloudFront OAC in both
+environments. Other user assets remain private.
 The backend service role already has S3 read/write/delete permission. Profile
 uploads are synchronous backend-to-S3 writes and do not publish to the optimizer
 queue or introduce bucket notifications.

@@ -10,3 +10,18 @@ provider "aws" {
     }
   }
 }
+
+# CloudFront viewer certificates must be issued in us-east-1.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project     = "vestio"
+      Environment = "dev"
+      ManagedBy   = "terraform"
+      Repository  = "aws-infra"
+    }
+  }
+}

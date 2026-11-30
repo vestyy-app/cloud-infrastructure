@@ -3,6 +3,12 @@ variable "bucket_name" {
   type        = string
 }
 
+variable "cloudfront_distribution_arn" {
+  description = "CloudFront distribution allowed to read public image paths. When set, anonymous S3 access is blocked."
+  type        = string
+  default     = null
+}
+
 variable "cors_allowed_origins" {
   description = "Origins allowed to make cross-origin requests against the bucket."
   type        = list(string)

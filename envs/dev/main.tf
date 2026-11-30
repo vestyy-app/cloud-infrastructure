@@ -1,8 +1,9 @@
 module "storage" {
   source = "../../modules/storage"
 
-  bucket_name          = var.bucket_name
-  cors_allowed_origins = var.cors_allowed_origins
+  bucket_name                 = var.bucket_name
+  cors_allowed_origins        = var.cors_allowed_origins
+  cloudfront_distribution_arn = aws_cloudfront_distribution.assets.arn
 }
 
 module "queue" {

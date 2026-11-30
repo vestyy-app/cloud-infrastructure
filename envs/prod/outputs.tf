@@ -8,6 +8,16 @@ output "bucket_arn" {
   value       = module.storage.bucket_arn
 }
 
+output "assets_cloudfront_distribution_id" {
+  description = "CloudFront distribution serving production public images."
+  value       = aws_cloudfront_distribution.assets.id
+}
+
+output "assets_url" {
+  description = "HTTPS base URL to prepend to public listing/profile image object keys."
+  value       = "https://static.vestyy.com"
+}
+
 output "image_optimizer_queue_url" {
   description = "URL of the image optimizer SQS queue."
   value       = module.queue.queue_url

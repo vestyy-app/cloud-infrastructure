@@ -30,6 +30,37 @@ variables {
   image_optimizer_image_tag = "test"
 }
 
+run "assets_domain_https" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.assets.enabled &&
+      aws_cloudfront_distribution.assets.aliases == toset(["static.vestyy.com"]) &&
+      aws_acm_certificate.assets_edge.domain_name == "static.vestyy.com" &&
+      aws_acm_certificate.assets_edge.validation_method == "DNS" &&
+      aws_cloudfront_distribution.assets.viewer_certificate[0].ssl_support_method == "sni-only" &&
+      aws_cloudfront_distribution.assets.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021" &&
+      toset(keys(aws_route53_record.assets)) == toset(["A", "AAAA"]) &&
+      alltrue([for record in aws_route53_record.assets : record.name == "static.vestyy.com"]) &&
+      output.assets_url == "https://static.vestyy.com"
+    )
+    error_message = "Always serve production assets through static.vestyy.com with validated TLS and IPv4/IPv6 DNS aliases."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_origin_access_control.assets.signing_behavior == "always" &&
+      aws_cloudfront_origin_access_control.assets.signing_protocol == "sigv4" &&
+      aws_cloudfront_distribution.assets.default_cache_behavior[0].allowed_methods == toset(["GET", "HEAD"]) &&
+      aws_cloudfront_distribution.assets.default_cache_behavior[0].viewer_protocol_policy == "redirect-to-https" &&
+      aws_cloudfront_cache_policy.assets.min_ttl == 0 &&
+      aws_cloudfront_cache_policy.assets.parameters_in_cache_key_and_forwarded_to_origin[0].headers_config[0].headers[0].items == toset(["Origin"])
+    )
+    error_message = "Require signed S3 access, HTTPS image reads, and CORS-aware caching."
+  }
+}
+
 run "managed_backend_https" {
   command = plan
 

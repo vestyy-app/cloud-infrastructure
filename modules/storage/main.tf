@@ -36,9 +36,9 @@ resource "aws_s3_bucket_public_access_block" "this" {
   bucket = aws_s3_bucket.this.id
 
   block_public_acls       = true
-  block_public_policy     = false
+  block_public_policy     = var.cloudfront_distribution_arn != null
   ignore_public_acls      = true
-  restrict_public_buckets = false
+  restrict_public_buckets = var.cloudfront_distribution_arn != null
 }
 
 resource "aws_s3_bucket_policy" "public_listing_images" {
@@ -46,11 +46,10 @@ resource "aws_s3_bucket_policy" "public_listing_images" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "ReadPublicListingImages"
-      Effect    = "Allow"
-      Principal = "*"
-      Action    = "s3:GetObject"
+    Statement = [for statement in [{
+      Sid    = "ReadPublicListingImages"
+      Effect = "Allow"
+      Action = "s3:GetObject"
       Resource = [
         "${aws_s3_bucket.this.arn}/listings/????????-????-????-????-????????????/????????-????-????-????-????????????.webp",
         "${aws_s3_bucket.this.arn}/listings/????????-????-????-????-????????????/????????-????-????-????-????????????_thumbnail.webp",
@@ -62,14 +61,19 @@ resource "aws_s3_bucket_policy" "public_listing_images" {
       # Avatars are public. Limit access to the dedicated profile-image path;
       # other objects under users/ remain private.
       }, {
-      Sid       = "ReadPublicProfileImages"
-      Effect    = "Allow"
-      Principal = "*"
-      Action    = "s3:GetObject"
+      Sid    = "ReadPublicProfileImages"
+      Effect = "Allow"
+      Action = "s3:GetObject"
       Resource = [for extension in ["jpg", "png", "webp"] :
         "${aws_s3_bucket.this.arn}/users/????????-????-????-????-????????????/profile/????????-????-????-????-????????????.${extension}"
       ]
-    }]
+      }] : merge(statement, {
+      Principal = var.cloudfront_distribution_arn != null ? { Service = "cloudfront.amazonaws.com" } : { AWS = "*" }
+      }, var.cloudfront_distribution_arn != null ? {
+      Condition = {
+        StringEquals = { "AWS:SourceArn" = var.cloudfront_distribution_arn }
+      }
+    } : {})]
   })
 
   depends_on = [aws_s3_bucket_public_access_block.this]
