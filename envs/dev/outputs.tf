@@ -107,3 +107,13 @@ output "public_parameter_paths" {
   description = "Shared infrastructure configuration paths (legacy backend group)."
   value       = module.public_parameters.paths
 }
+
+output "assets_cloudfront_distribution_id" {
+  description = "CloudFront distribution serving dev public images."
+  value       = aws_cloudfront_distribution.assets.id
+}
+
+output "assets_url" {
+  description = "HTTPS base URL to prepend to public listing/profile image object keys."
+  value       = "https://dev.static.vestyy.com"
+}
