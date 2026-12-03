@@ -37,6 +37,14 @@ run "assets_domain_https" {
 
   assert {
     condition = (
+      output.bucket_name == "assets-187692046882-ca-central-1" &&
+      output.retained_bucket_name == "vestio-assets"
+    )
+    error_message = "Use the new assets bucket while retaining the old bucket for manual data copying."
+  }
+
+  assert {
+    condition = (
       aws_cloudfront_distribution.assets.enabled &&
       aws_cloudfront_distribution.assets.aliases == toset(["static.vestyy.com"]) &&
       aws_acm_certificate.assets_edge.domain_name == "static.vestyy.com" &&

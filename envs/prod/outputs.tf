@@ -1,11 +1,11 @@
 output "bucket_name" {
   description = "Name of the prod assets bucket (static/, listings/, users/ prefixes)."
-  value       = module.storage.bucket
+  value       = module.assets_storage.bucket
 }
 
 output "bucket_arn" {
   description = "ARN of the prod assets bucket."
-  value       = module.storage.bucket_arn
+  value       = module.assets_storage.bucket_arn
 }
 
 output "assets_cloudfront_distribution_id" {
@@ -169,4 +169,9 @@ output "email_lambda_alias_arn" {
 }
 output "email_failure_queue_url" {
   value = module.email.failure_queue_url
+}
+
+output "retained_bucket_name" {
+  description = "Old assets bucket retained for manual copying; applications use bucket_name instead."
+  value       = module.storage.bucket
 }
