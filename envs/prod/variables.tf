@@ -9,7 +9,7 @@ variable "aws_region" {
 variable "bucket_name" {
   description = "Name of the prod assets bucket."
   type        = string
-  default     = "assets-187692046882-ca-central-1"
+  default     = "vestyy-prod-assets"
 }
 
 variable "retained_bucket_name" {

@@ -37,7 +37,7 @@ run "assets_domain_https" {
 
   assert {
     condition = (
-      output.bucket_name == "assets-187692046882-ca-central-1" &&
+      output.bucket_name == "vestyy-prod-assets" &&
       output.retained_bucket_name == "vestio-assets"
     )
     error_message = "Use the new assets bucket while retaining the old bucket for manual data copying."
