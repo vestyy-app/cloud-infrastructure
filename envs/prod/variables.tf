@@ -12,6 +12,12 @@ variable "bucket_name" {
   default     = "assets-187692046882-ca-central-1"
 }
 
+variable "retained_bucket_name" {
+  description = "Existing assets bucket retained at module.storage for manual data copying; not used by applications."
+  type        = string
+  default     = "vestio-assets"
+}
+
 variable "cors_allowed_origins" {
   description = "Origins allowed to make cross-origin requests against the bucket."
   type        = list(string)

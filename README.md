@@ -114,15 +114,35 @@ uniqueness: `dev-assets-187692046882-ca-central-1` and
 `assets-187692046882-ca-central-1`.
 
 CI continues using the existing state to plan and apply the new application
-resource names. The backend bucket retains its original name. Before deploying:
+resource names. The Terraform state bucket retains its original name. The existing
+asset buckets remain managed at `module.storage`, using `retained_bucket_name`
+(`vestio-dev-assets` / `vestio-assets`). New buckets are created at
+`module.assets_storage`; CloudFront, backend configuration, IAM permissions and the
+listing processor use these new buckets immediately. Bucket deletion is blocked
+by `prevent_destroy` and `force_destroy = false`. Before deploying:
 
-- Review the plan for replacements of Lambda functions, IAM roles, queues, buckets,
-  and backend resources. Preserve queued work and copy existing assets before
-  switching traffic; existing buckets with objects cannot simply be replaced.
+- Review the plan for replacements of Lambda functions, IAM roles, queues, and
+  backend resources. Asset buckets should be retained or created, not replaced.
+  Preserve queued work when switching queues.
 - Publish the released backend image to `vestyy/backend` before deploying it.
   Terraform passes the new bucket, queue, and email alias values to its consumers.
 - Keep `static.vestyy.com`, `dev.static.vestyy.com`, and `api.vestyy.com` as the public
   endpoints. Local backend defaults now use the renamed dev bucket and queue.
+
+After CI provisions the new buckets, copy the existing files manually:
+
+```bash
+aws s3 sync s3://vestio-dev-assets s3://dev-assets-187692046882-ca-central-1
+# Run separately for production after deploying its configuration:
+aws s3 sync s3://vestio-assets s3://assets-187692046882-ca-central-1
+```
+
+Services switch immediately, so existing images can be unavailable until the copy
+finishes. Pause writes during the final copy and verify object counts and public
+image URLs. These sync commands copy current objects, not historical versions;
+the old versioned buckets remain available. Do not add `--delete` to the copy.
+The `bucket_name` output identifies active storage; `retained_bucket_name`
+identifies the copy source.
 
 Changing these files does not migrate state, copy assets, or rename live resources.
 
