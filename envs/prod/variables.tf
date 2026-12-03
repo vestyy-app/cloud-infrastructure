@@ -162,13 +162,13 @@ variable "backend_environment" {
 variable "backend_ecr_repository_uri" {
   description = "Full URI of the shared backend ECR repository."
   type        = string
-  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestio/backend"
+  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/backend"
 }
 
 variable "image_optimizer_ecr_repository_uri" {
   description = "Full URI of the shared image optimizer ECR repository."
   type        = string
-  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestio/image-optimizer"
+  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/image-optimizer"
 }
 
 variable "realtime_alarm_actions" {
@@ -188,7 +188,7 @@ variable "email_image_tag" {
 }
 variable "email_ecr_repository_uri" {
   type    = string
-  default = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestio/email-function"
+  default = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/email-function"
 }
 variable "email_from" {
   type    = string
