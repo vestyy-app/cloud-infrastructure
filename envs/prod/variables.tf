@@ -35,19 +35,19 @@ variable "queue_visibility_timeout_seconds" {
 }
 
 variable "image_optimizer_lambda_name" {
-  description = "Name of the image optimizer Lambda function."
+  description = "Name of the listing processor Lambda function."
   type        = string
-  default     = "vestio-image-optimizer"
+  default     = "vestio-listing-processor-function"
 }
 
-variable "image_optimizer_image_tag" {
-  description = "Tag of the image-optimizer image to deploy. Required in tfvars; plan fails if it is missing or empty."
+variable "listing_processor_image_tag" {
+  description = "Tag of the listing processor image to deploy. Required in tfvars; plan fails if it is missing or empty."
   type        = string
   nullable    = false
 
   validation {
-    condition     = length(trimspace(var.image_optimizer_image_tag)) > 0
-    error_message = "image_optimizer_image_tag must be set in tfvars to a non-empty image tag."
+    condition     = length(trimspace(var.listing_processor_image_tag)) > 0
+    error_message = "listing_processor_image_tag must be set in tfvars to a non-empty image tag."
   }
 }
 
@@ -111,9 +111,14 @@ variable "backend_max_capacity" {
 }
 
 variable "backend_image_tag" {
-  description = "Tag of the backend image to run on instances."
+  description = "Required tag of the backend image to run on instances."
   type        = string
-  default     = "latest"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.backend_image_tag)) > 0
+    error_message = "backend_image_tag must be set to a non-empty image tag."
+  }
 }
 
 variable "backend_vpc_cidr" {
@@ -166,9 +171,9 @@ variable "backend_ecr_repository_uri" {
 }
 
 variable "image_optimizer_ecr_repository_uri" {
-  description = "Full URI of the shared image optimizer ECR repository."
+  description = "Full URI of the shared listing processor ECR repository."
   type        = string
-  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/image-optimizer"
+  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/listing-processor-function"
 }
 
 variable "realtime_alarm_actions" {
@@ -177,13 +182,13 @@ variable "realtime_alarm_actions" {
   default     = []
 }
 
-variable "email_image_tag" {
-  description = "Released email Lambda image tag; publish this image before applying."
+variable "email_function_image_tag" {
+  description = "Required released email Lambda image tag; publish this image before applying."
   type        = string
-  default     = "0.1.0"
+  nullable    = false
   validation {
-    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.email_image_tag))
-    error_message = "email_image_tag must be a released semantic version."
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.email_function_image_tag))
+    error_message = "email_function_image_tag must be a released semantic version."
   }
 }
 variable "email_ecr_repository_uri" {

@@ -129,9 +129,14 @@ variable "ecr_repository_url" {
 }
 
 variable "image_tag" {
-  description = "Tag of the app image to run on instances."
+  description = "Required tag of the app image to run on instances."
   type        = string
-  default     = "latest"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.image_tag)) > 0
+    error_message = "image_tag must be set to a non-empty image tag."
+  }
 }
 
 variable "service_role_name" {

@@ -70,7 +70,7 @@ module "image_optimizer" {
 
   name                       = var.image_optimizer_lambda_name
   deployment_environment     = "prod"
-  image_uri                  = "${var.image_optimizer_ecr_repository_uri}:${var.image_optimizer_image_tag}"
+  image_uri                  = "${var.image_optimizer_ecr_repository_uri}:${var.listing_processor_image_tag}"
   bucket_name                = module.storage.bucket
   bucket_arn                 = module.storage.bucket_arn
   queue_url                  = module.queue.queue_url
@@ -141,8 +141,8 @@ data "aws_secretsmanager_secret" "resend" {
 
 module "email" {
   source    = "../../modules/email_lambda"
-  name      = "vestio-prod-email"
-  image_uri = "${var.email_ecr_repository_uri}:${var.email_image_tag}"
+  name      = "vestio-prod-email-function"
+  image_uri = "${var.email_ecr_repository_uri}:${var.email_function_image_tag}"
   resend_secret = {
     arn        = data.aws_secretsmanager_secret.resend.arn
     kms_key_id = data.aws_secretsmanager_secret.resend.kms_key_id
