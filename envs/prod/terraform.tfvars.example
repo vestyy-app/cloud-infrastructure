@@ -36,3 +36,5 @@
 #   SPRING_DATASOURCE_PASSWORD = "..."
 #   COGNITO_CLIENT_SECRET      = "..."
 # }
+
+email_image_tag = "0.1.0"

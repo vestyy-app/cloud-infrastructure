@@ -105,3 +105,8 @@ variable "notification_namespace_arn" {
   description = "AppSync notifications namespace ARN used for listing-ready events."
   type        = string
 }
+
+variable "email_lambda_arn" {
+  description = "Email Lambda live alias this caller may invoke."
+  type        = string
+}

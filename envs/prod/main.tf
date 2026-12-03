@@ -6,8 +6,9 @@ locals {
     module.app_config.public_environment,
     module.realtime.backend_environment,
     {
-      AWS_REGION  = var.aws_region
-      BUCKET_NAME = module.storage.bucket
+      AWS_REGION                 = var.aws_region
+      BUCKET_NAME                = module.storage.bucket
+      EMAIL_LAMBDA_FUNCTION_NAME = module.email.invoke_arn
     },
     var.backend_environment,
   )
@@ -43,7 +44,7 @@ module "app_config" {
 
   secret_name_prefix           = var.secret_name_prefix
   cognito_secret_arns          = module.cognito.secret_arns
-  external_secrets             = var.external_secrets
+  external_secrets             = { for key, value in var.external_secrets : key => value if key != "RESEND_API_KEY" }
   assets_bucket_name           = module.storage.bucket
   image_optimization_queue_url = module.queue.queue_url
 }
@@ -53,6 +54,7 @@ module "app_config" {
 module "service_role" {
   source = "../../modules/service_role"
 
+  email_lambda_arn          = module.email.invoke_arn
   name                      = "vestio-prod-service-role"
   bucket_arn                = module.storage.bucket_arn
   queue_arn                 = module.queue.queue_arn
@@ -74,7 +76,8 @@ module "image_optimizer" {
   queue_url                  = module.queue.queue_url
   queue_arn                  = module.queue.queue_arn
   watermark_text             = var.watermark_text
-  environment_variables      = merge(module.app_config.public_environment, module.realtime.backend_environment)
+  email_lambda_arn           = module.email.invoke_arn
+  environment_variables      = merge(module.app_config.public_environment, module.realtime.backend_environment, { EMAIL_LAMBDA_FUNCTION_NAME = module.email.invoke_arn })
   notification_namespace_arn = module.realtime.namespace_arns["notifications"]
   primary_jdbc_secret        = module.app_config.primary_jdbc_secret
 }
@@ -126,7 +129,24 @@ module "public_parameters" {
       module.cognito.public_environment,
       module.app_config.public_environment,
       module.realtime.backend_environment,
-      { AWS_REGION = var.aws_region },
+      { AWS_REGION = var.aws_region, EMAIL_LAMBDA_FUNCTION_NAME = module.email.invoke_arn },
     )
   }
+}
+
+# Provider credential stays in Secrets Manager and is read only by the email Lambda.
+data "aws_secretsmanager_secret" "resend" {
+  name = "${var.secret_name_prefix}RESEND_API_KEY"
+}
+
+module "email" {
+  source    = "../../modules/email_lambda"
+  name      = "vestio-prod-email"
+  image_uri = "${var.email_ecr_repository_uri}:${var.email_image_tag}"
+  resend_secret = {
+    arn        = data.aws_secretsmanager_secret.resend.arn
+    kms_key_id = data.aws_secretsmanager_secret.resend.kms_key_id
+  }
+  email_from = var.email_from
+  site_url   = var.email_site_url
 }

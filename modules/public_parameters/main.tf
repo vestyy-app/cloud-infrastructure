@@ -33,6 +33,7 @@ variable "services" {
           "COGNITO_CLIENT_ID", "COGNITO_USER_POOL_ID", "COGNITO_REGION",
           "COGNITO_ISSUER_URI", "COGNITO_JWK_SET_URI",
           "APPSYNC_EVENTS_HTTP_ENDPOINT", "APPSYNC_EVENTS_REGION",
+          "EMAIL_LAMBDA_FUNCTION_NAME",
         ], name)
       ]
     ]))

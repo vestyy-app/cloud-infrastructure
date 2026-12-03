@@ -611,3 +611,27 @@ scoped to the environment's user pool. Password recovery uses the backend-owned 
 `AdminSetUserPassword` and `AdminUserGlobalSignOut` on this pool for reset
 completion and session revocation. Resend delivers both reset codes and password
 change notifications.
+
+## Dedicated email Lambda
+
+`modules/email_lambda` deploys a Java container Lambda with a versioned `live`
+alias. Both environments reference the separately released `vestio/email-function` ECR
+image (`email_image_tag`, scaffold value `0.1.0`); publish that image before apply.
+The shared ECR repository is manually managed, like the other service repositories.
+The new service source is the sibling `lambda-email` project.
+
+The function reads only `${secret_name_prefix}RESEND_API_KEY` from Secrets Manager;
+backend external-secret maps filter out `RESEND_API_KEY` in both environments.
+The backend invokes the Lambda without provider credentials or templates. Its sender and site are
+`email_from` and `email_site_url`. Both caller roles get scoped invoke access to
+the alias; backend Parameter Store/production environment and optimizer environment
+receive `EMAIL_LAMBDA_FUNCTION_NAME`.
+
+Direct asynchronous requests retry function errors twice, expire after 600 seconds,
+and send exhausted events to an encrypted SQS failure destination with 14-day
+retention. A CloudWatch alarm flags a nonempty queue (no paging actions configured).
+Failed-event records contain recipient data and may contain expired PINs; restrict
+access and handle redrives accordingly. The Lambda skips expired PINs. Initial
+invocation failures after the caller's database commit are logged but have no
+outbox-backed replay. Apply policy above still applies: review a plan and obtain
+explicit approval for the environment and expected changes before any apply.

@@ -42,3 +42,8 @@ variable "public_parameter_path_arn" {
   type        = string
   default     = ""
 }
+
+variable "email_lambda_arn" {
+  description = "Email Lambda live alias this caller may invoke."
+  type        = string
+}
