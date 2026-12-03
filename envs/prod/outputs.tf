@@ -39,7 +39,7 @@ output "image_optimizer_lambda_name" {
 }
 
 output "backend_alb_dns_name" {
-  description = "Public DNS name of the vestio-backend ALB."
+  description = "Public DNS name of the backend ALB."
   value       = module.backend.alb_dns_name
 }
 
@@ -114,12 +114,12 @@ output "service_role_instance_profile_name" {
 }
 
 output "backend_asg_name" {
-  description = "Name of the vestio-backend Auto Scaling Group."
+  description = "Name of the backend Auto Scaling Group."
   value       = module.backend.asg_name
 }
 
 output "vpc_id" {
-  description = "ID of the vestio-backend VPC."
+  description = "ID of the backend VPC."
   value       = module.backend.vpc_id
 }
 

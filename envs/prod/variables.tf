@@ -9,15 +9,15 @@ variable "aws_region" {
 variable "bucket_name" {
   description = "Name of the prod assets bucket."
   type        = string
-  default     = "vestio-assets"
+  default     = "assets-187692046882-ca-central-1"
 }
 
 variable "cors_allowed_origins" {
   description = "Origins allowed to make cross-origin requests against the bucket."
   type        = list(string)
   default = [
-    "https://vestioclothing.com",
-    "https://www.vestioclothing.com",
+    "https://vestyy.com",
+    "https://www.vestyy.com",
   ]
 }
 
@@ -25,7 +25,7 @@ variable "cors_allowed_origins" {
 variable "queue_name" {
   description = "Name of the image optimizer SQS queue."
   type        = string
-  default     = "vestio-image-optimizer"
+  default     = "listing-processor"
 }
 
 variable "queue_visibility_timeout_seconds" {
@@ -37,7 +37,7 @@ variable "queue_visibility_timeout_seconds" {
 variable "image_optimizer_lambda_name" {
   description = "Name of the listing processor Lambda function."
   type        = string
-  default     = "vestio-listing-processor-function"
+  default     = "listing-processor-function"
 }
 
 variable "listing_processor_image_tag" {
@@ -54,14 +54,14 @@ variable "listing_processor_image_tag" {
 variable "watermark_text" {
   description = "Watermark text applied by the image optimizer Lambda."
   type        = string
-  default     = "VESTIO"
+  default     = "VESTYY"
 }
 
 # --- Cognito ---------------------------------------------------------------
 variable "cognito_name" {
   description = "Prefix for Cognito resources (pool '<name>-users', client '<name>-backend')."
   type        = string
-  default     = "vestio"
+  default     = "auth"
 }
 
 variable "secret_name_prefix" {
@@ -85,9 +85,9 @@ variable "external_secrets" {
   }
 }
 
-# --- vestio-backend ALB + ASG ----------------------------------------------
+# --- backend ALB + ASG ----------------------------------------------
 variable "backend_instance_type" {
-  description = "EC2 instance type for vestio-backend instances."
+  description = "EC2 instance type for backend instances."
   type        = string
   default     = "t3.small"
 }
@@ -122,7 +122,7 @@ variable "backend_image_tag" {
 }
 
 variable "backend_vpc_cidr" {
-  description = "CIDR block of the vestio-backend VPC."
+  description = "CIDR block of the backend VPC."
   type        = string
   default     = "10.20.0.0/16"
 }
@@ -197,7 +197,7 @@ variable "email_ecr_repository_uri" {
 }
 variable "email_from" {
   type    = string
-  default = "Vestio <onboarding@vestyy.com>"
+  default = "Vestyy <onboarding@vestyy.com>"
 }
 variable "email_site_url" {
   type    = string

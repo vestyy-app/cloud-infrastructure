@@ -9,7 +9,7 @@ variable "resend_secret" {
 }
 variable "email_from" {
   type    = string
-  default = "Vestio <onboarding@vestyy.com>"
+  default = "Vestyy <onboarding@vestyy.com>"
 }
 variable "site_url" {
   type    = string

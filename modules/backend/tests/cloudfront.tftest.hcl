@@ -9,7 +9,7 @@ mock_provider "aws" {
 
 variables {
   image_tag          = "1.0.0"
-  ecr_repository_url = "123456789012.dkr.ecr.ca-central-1.amazonaws.com/vestio/backend"
+  ecr_repository_url = "123456789012.dkr.ecr.ca-central-1.amazonaws.com/vestyy/backend"
   service_role_name  = "backend-test"
 }
 

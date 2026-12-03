@@ -1,7 +1,7 @@
 variable "name_prefix" {
   description = "Prefix for resource names in this module."
   type        = string
-  default     = "vestio-backend"
+  default     = "backend"
 }
 
 variable "vpc_cidr" {
@@ -53,7 +53,7 @@ variable "host_port" {
 }
 
 variable "health_check_path" {
-  description = "ALB health check path. vestio-backend has no actuator yet; '/' is used by default."
+  description = "ALB health check path. backend has no actuator yet; '/' is used by default."
   type        = string
   default     = "/"
 }

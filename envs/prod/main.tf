@@ -50,12 +50,12 @@ module "app_config" {
 }
 
 # EC2 service role for this environment (S3, SQS, Cognito secret read, Cognito
-# admin auth). Also used by the vestio-frontend service when it gets servers.
+# admin auth). Also used by the frontend service when it gets servers.
 module "service_role" {
   source = "../../modules/service_role"
 
   email_lambda_arn          = module.email.invoke_arn
-  name                      = "vestio-prod-service-role"
+  name                      = "prod-service-role"
   bucket_arn                = module.storage.bucket_arn
   queue_arn                 = module.queue.queue_arn
   secret_read_arns          = module.app_config.secret_read_arns
@@ -85,7 +85,7 @@ module "image_optimizer" {
 module "backend" {
   source = "../../modules/backend"
 
-  name_prefix           = "vestio-backend"
+  name_prefix           = "backend"
   vpc_cidr              = var.backend_vpc_cidr
   instance_type         = var.backend_instance_type
   desired_capacity      = var.backend_desired_capacity
@@ -108,7 +108,7 @@ module "backend" {
 module "realtime" {
   source = "../../modules/realtime"
 
-  name                 = "vestio-prod-realtime"
+  name                 = "prod-realtime"
   cognito_user_pool_id = module.cognito.user_pool_id
   cognito_client_id    = module.cognito.client_id
   alarm_actions        = var.realtime_alarm_actions
@@ -141,7 +141,7 @@ data "aws_secretsmanager_secret" "resend" {
 
 module "email" {
   source    = "../../modules/email_lambda"
-  name      = "vestio-prod-email-function"
+  name      = "prod-email-function"
   image_uri = "${var.email_ecr_repository_uri}:${var.email_function_image_tag}"
   resend_secret = {
     arn        = data.aws_secretsmanager_secret.resend.arn
