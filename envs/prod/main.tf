@@ -7,7 +7,7 @@ locals {
     module.realtime.backend_environment,
     {
       AWS_REGION                 = var.aws_region
-      BUCKET_NAME                = module.assets_storage.bucket
+      BUCKET_NAME                = module.active_storage.bucket
       EMAIL_LAMBDA_FUNCTION_NAME = module.email.invoke_arn
     },
     var.backend_environment,
@@ -24,7 +24,7 @@ module "storage" {
 }
 
 # Active storage: applications and CloudFront use the new bucket immediately.
-module "assets_storage" {
+module "active_storage" {
   source = "../../modules/storage"
 
   bucket_name                 = var.bucket_name
@@ -55,7 +55,7 @@ module "app_config" {
   secret_name_prefix           = var.secret_name_prefix
   cognito_secret_arns          = module.cognito.secret_arns
   external_secrets             = { for key, value in var.external_secrets : key => value if key != "RESEND_API_KEY" }
-  assets_bucket_name           = module.assets_storage.bucket
+  assets_bucket_name           = module.active_storage.bucket
   image_optimization_queue_url = module.queue.queue_url
 }
 
@@ -66,7 +66,7 @@ module "service_role" {
 
   email_lambda_arn          = module.email.invoke_arn
   name                      = "prod-service-role"
-  bucket_arn                = module.assets_storage.bucket_arn
+  bucket_arn                = module.active_storage.bucket_arn
   queue_arn                 = module.queue.queue_arn
   secret_read_arns          = module.app_config.secret_read_arns
   cognito_user_pool_arn     = module.cognito.user_pool_arn
@@ -81,8 +81,8 @@ module "image_optimizer" {
   name                       = var.image_optimizer_lambda_name
   deployment_environment     = "prod"
   image_uri                  = "${var.image_optimizer_ecr_repository_uri}:${var.listing_processor_image_tag}"
-  bucket_name                = module.assets_storage.bucket
-  bucket_arn                 = module.assets_storage.bucket_arn
+  bucket_name                = module.active_storage.bucket
+  bucket_arn                 = module.active_storage.bucket_arn
   queue_url                  = module.queue.queue_url
   queue_arn                  = module.queue.queue_arn
   watermark_text             = var.watermark_text

@@ -26,7 +26,7 @@ envs/
 
 | | dev | prod |
 |---|---|---|
-| Bucket | `dev-assets-187692046882-ca-central-1` | `assets-187692046882-ca-central-1` |
+| Bucket | `vestyy-dev-assets` | `vestyy-prod-assets` |
 | EC2 service role | `dev-service-role` (instance profile) | `prod-service-role` (instance profile) |
 | Cognito | `dev-auth-users` pool + client | `auth-users` pool + client |
 | AppSync Events | `dev-realtime` | `prod-realtime` |
@@ -107,17 +107,16 @@ If you don't want remote state yet, comment out `backend.tf` and use local state
 
 ### Application resource naming changes
 
-The project tag and public brand are `vestyy`. AWS resource names use the service
+The project tag and public brand are `vestyy`. Most AWS resource names use the service
 and environment, without a project prefix. Shared ECR repositories retain the
-`vestyy/` namespace. Asset buckets use account and region suffixes for global
-uniqueness: `dev-assets-187692046882-ca-central-1` and
-`assets-187692046882-ca-central-1`.
+`vestyy/` namespace. Asset buckets use the shorter project-qualified names
+`vestyy-dev-assets` and `vestyy-prod-assets`; S3 still requires global uniqueness.
 
 CI continues using the existing state to plan and apply the new application
 resource names. The Terraform state bucket retains its original name. The existing
 asset buckets remain managed at `module.storage`, using `retained_bucket_name`
 (`vestio-dev-assets` / `vestio-assets`). New buckets are created at
-`module.assets_storage`; CloudFront, backend configuration, IAM permissions and the
+`module.active_storage`; CloudFront, backend configuration, IAM permissions and the
 listing processor use these new buckets immediately. Bucket deletion is blocked
 by `prevent_destroy` and `force_destroy = false`. Before deploying:
 
@@ -132,9 +131,9 @@ by `prevent_destroy` and `force_destroy = false`. Before deploying:
 After CI provisions the new buckets, copy the existing files manually:
 
 ```bash
-aws s3 sync s3://vestio-dev-assets s3://dev-assets-187692046882-ca-central-1
+aws s3 sync s3://vestio-dev-assets s3://vestyy-dev-assets
 # Run separately for production after deploying its configuration:
-aws s3 sync s3://vestio-assets s3://assets-187692046882-ca-central-1
+aws s3 sync s3://vestio-assets s3://vestyy-prod-assets
 ```
 
 Services switch immediately, so existing images can be unavailable until the copy
@@ -142,7 +141,10 @@ finishes. Pause writes during the final copy and verify object counts and public
 image URLs. These sync commands copy current objects, not historical versions;
 the old versioned buckets remain available. Do not add `--delete` to the copy.
 The `bucket_name` output identifies active storage; `retained_bucket_name`
-identifies the copy source.
+identifies the original copy source. Dev also retains the previously created
+`dev-assets-187692046882-ca-central-1` bucket at `module.assets_storage` and exposes
+it as `previous_bucket_name`; copy any newer files from it as needed before
+retiring it. No numbered bucket is provisioned in prod.
 
 Changing these files does not migrate state, copy assets, or rename live resources.
 
@@ -424,8 +426,8 @@ application assets bucket; there is no enable/disable flag:
 
 | Environment | Bucket | Public image base URL |
 |---|---|---|
-| prod | `assets-187692046882-ca-central-1` | `https://static.vestyy.com` |
-| dev | `dev-assets-187692046882-ca-central-1` | `https://dev.static.vestyy.com` |
+| prod | `vestyy-prod-assets` | `https://static.vestyy.com` |
+| dev | `vestyy-dev-assets` | `https://dev.static.vestyy.com` |
 
 Each environment’s `assets_edge.tf` provisions
 a DNS-validated ACM certificate in `us-east-1` and A/AAAA aliases in the existing
@@ -630,8 +632,8 @@ before apply. The local helper and validation tests perform no SSM writes.
 
 ### Public profile images
 
-User images reuse the existing environment assets bucket (`dev-assets-187692046882-ca-central-1`
-or `assets-187692046882-ca-central-1`), under `users/{userId}/profile/{randomUuid}.{jpg|png|webp}`.
+User images reuse the existing environment assets bucket (`vestyy-dev-assets`
+or `vestyy-prod-assets`), under `users/{userId}/profile/{randomUuid}.{jpg|png|webp}`.
 The storage bucket policy grants `GetObject` only for these image paths,
 in addition to the existing listing-image paths, through CloudFront OAC in both
 environments. Other user assets remain private.

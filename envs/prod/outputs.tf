@@ -1,11 +1,11 @@
 output "bucket_name" {
   description = "Name of the prod assets bucket (static/, listings/, users/ prefixes)."
-  value       = module.assets_storage.bucket
+  value       = module.active_storage.bucket
 }
 
 output "bucket_arn" {
   description = "ARN of the prod assets bucket."
-  value       = module.assets_storage.bucket_arn
+  value       = module.active_storage.bucket_arn
 }
 
 output "assets_cloudfront_distribution_id" {

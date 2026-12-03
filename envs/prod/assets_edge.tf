@@ -39,7 +39,7 @@ resource "aws_route53_record" "assets" {
 }
 
 resource "aws_cloudfront_origin_access_control" "assets" {
-  name                              = "${module.assets_storage.bucket}-assets"
+  name                              = "${module.active_storage.bucket}-assets"
   description                       = "Signed read access to public image paths"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
@@ -47,7 +47,7 @@ resource "aws_cloudfront_origin_access_control" "assets" {
 }
 
 resource "aws_cloudfront_cache_policy" "assets" {
-  name        = "${module.assets_storage.bucket}-assets"
+  name        = "${module.active_storage.bucket}-assets"
   min_ttl     = 0
   default_ttl = 86400
   max_ttl     = 31536000
@@ -75,12 +75,12 @@ resource "aws_cloudfront_distribution" "assets" {
   aliases         = ["static.vestyy.com"]
   enabled         = true
   is_ipv6_enabled = true
-  comment         = "${module.assets_storage.bucket} public images"
+  comment         = "${module.active_storage.bucket} public images"
   http_version    = "http2and3"
   price_class     = "PriceClass_100"
 
   origin {
-    domain_name              = module.assets_storage.bucket_regional_domain_name
+    domain_name              = module.active_storage.bucket_regional_domain_name
     origin_id                = "assets-s3"
     origin_access_control_id = aws_cloudfront_origin_access_control.assets.id
   }

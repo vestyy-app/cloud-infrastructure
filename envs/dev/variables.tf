@@ -8,6 +8,12 @@ variable "aws_region" {
 variable "bucket_name" {
   description = "Name of the dev assets bucket."
   type        = string
+  default     = "vestyy-dev-assets"
+}
+
+variable "previous_bucket_name" {
+  description = "Previously provisioned numbered dev bucket, retained for manual data copying."
+  type        = string
   default     = "dev-assets-187692046882-ca-central-1"
 }
 
