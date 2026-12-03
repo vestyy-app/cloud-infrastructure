@@ -32,8 +32,8 @@ envs/
 | AppSync Events | `vestio-dev-realtime` | `vestio-prod-realtime` |
 | Prefixes | `static/`, `listings/`, `users/` (placeholder folders created) | same |
 | SQS | `vestio-dev-image-optimizer` (+ DLQ) | `vestio-image-optimizer` (+ DLQ) |
-| Lambda | `vestio-dev-image-optimizer` | `vestio-image-optimizer` |
-| ECR | `vestio/dev-vestio-backend`, `vestio/dev-image-optimizer` | `vestio/vestio-backend`, `vestio/image-optimizer` |
+| Lambda | `vestio-dev-listing-processor-function` | `vestio-listing-processor-function` |
+| ECR | `vestio/dev-vestio-backend`, `vestyy/listing-processor-function` | `vestio/vestio-backend`, `vestyy/listing-processor-function` |
 | ALB / ASG / EC2 | **none** | `vestio-backend-alb` + `vestio-backend-asg` (1–4 × t3.small) |
 | Watermark | `VESTIO-DEV` | `VESTIO` |
 | State key | `dev/terraform.tfstate` | `prod/terraform.tfstate` |
@@ -142,7 +142,7 @@ not IAM — keep `prod` apply manual and protect the `prod` branch/environment
 CI variables (prefer IAM Identity Center short-lived tokens if your plan supports
 them — same variables, no storage of static keys at all).
 
-`image_optimizer_image_tag` is required (`terraform.tfvars` or `TF_VAR_image_optimizer_image_tag`). Plan fails if it is missing or empty.
+`listing_processor_image_tag` is required (`terraform.tfvars` or `TF_VAR_listing_processor_image_tag`). Plan fails if it is missing or empty.
 
 ## Cognito (both environments)
 
@@ -258,10 +258,10 @@ Notes:
 
 ## The image-optimizer Lambda
 
-`image_optimizer_image_tag` has no default. Set it in tfvars (or
-`TF_VAR_image_optimizer_image_tag`) to the tag already pushed to ECR. Plan fails
+`listing_processor_image_tag` has no default. Set it in tfvars (or
+`TF_VAR_listing_processor_image_tag`) to the tag already pushed to ECR. Plan fails
 when the variable is missing, null, or empty, and the function is always created
-from `<image_optimizer_ecr_repository_uri>:<image_optimizer_image_tag>`.
+from `<image_optimizer_ecr_repository_uri>:<listing_processor_image_tag>`.
 
 ### Releases: versions + `live` alias (blue-green flip)
 
@@ -595,7 +595,7 @@ uploads are synchronous backend-to-S3 writes and do not publish to the optimizer
 queue or introduce bucket notifications.
 
 Generate and review plans for each environment before deployment, with the
-required `image_optimizer_image_tag` configured. Review any unrelated optimizer
+required `listing_processor_image_tag` configured. Review any unrelated optimizer
 changes separately and follow the existing apply policy.
 
 ### Backend-owned account confirmation
@@ -615,10 +615,13 @@ change notifications.
 ## Dedicated email Lambda
 
 `modules/email_lambda` deploys a Java container Lambda with a versioned `live`
-alias. Both environments reference the separately released `vestio/email-function` ECR
-image (`email_image_tag`, scaffold value `0.1.0`); publish that image before apply.
+alias. Both environments reference the separately released `vestyy/email-function` ECR
+image. `email_function_image_tag` is required and has no default; set it in tfvars or
+`TF_VAR_email_function_image_tag` and publish that image before apply. Missing, empty, or
+invalid email tags fail planning. The functions are named `vestio-dev-email-function`
+and `vestio-prod-email-function`. Backend image tags also require an explicit value.
 The shared ECR repository is manually managed, like the other service repositories.
-The new service source is the sibling `lambda-email` project.
+The new service source is the sibling `email-function` project.
 
 The function reads only `${secret_name_prefix}RESEND_API_KEY` from Secrets Manager;
 backend external-secret maps filter out `RESEND_API_KEY` in both environments.

@@ -27,7 +27,9 @@ mock_provider "aws" {
 mock_provider "random" {}
 
 variables {
-  image_optimizer_image_tag = "test"
+  listing_processor_image_tag = "test"
+  email_function_image_tag    = "0.1.0"
+  backend_image_tag           = "1.0.0"
 }
 
 run "assets_domain_https" {
