@@ -13,8 +13,8 @@ variable "cors_allowed_origins" {
   description = "Origins allowed to make cross-origin requests against the bucket."
   type        = list(string)
   default = [
-    "https://vestioclothing.com",
-    "https://www.vestioclothing.com",
+    "https://vestyy.com",
+    "https://www.vestyy.com",
     "http://localhost:3000",
   ]
 }

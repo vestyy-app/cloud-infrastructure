@@ -7,7 +7,7 @@ backend_image_tag         = "1.20.0"
 # Production promotion sets backend_image_tag separately in the prod environment.
 
 # Optional infrastructure overrides:
-# bucket_name = "vestio-dev-assets"
-# queue_name  = "vestio-dev-image-optimizer"
+# bucket_name = "dev-assets-187692046882-ca-central-1"
+# queue_name  = "dev-listing-processor"
 
 email_function_image_tag = "0.1.0"

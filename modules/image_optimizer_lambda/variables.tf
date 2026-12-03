@@ -58,7 +58,7 @@ variable "max_concurrency" {
 variable "watermark_text" {
   description = "Watermark text applied by the function."
   type        = string
-  default     = "VESTIO"
+  default     = "VESTYY"
 }
 
 variable "log_retention_in_days" {

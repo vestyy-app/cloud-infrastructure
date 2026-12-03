@@ -8,7 +8,7 @@ variable "aws_region" {
 variable "bucket_name" {
   description = "Name of the dev assets bucket."
   type        = string
-  default     = "vestio-dev-assets"
+  default     = "dev-assets-187692046882-ca-central-1"
 }
 
 variable "cors_allowed_origins" {
@@ -16,7 +16,7 @@ variable "cors_allowed_origins" {
   type        = list(string)
   default = [
     "http://localhost:3000",
-    "https://dev.vestioclothing.com",
+    "https://dev.vestyy.com",
   ]
 }
 
@@ -24,7 +24,7 @@ variable "cors_allowed_origins" {
 variable "queue_name" {
   description = "Name of the dev image optimizer SQS queue."
   type        = string
-  default     = "vestio-dev-image-optimizer"
+  default     = "dev-listing-processor"
 }
 
 variable "queue_visibility_timeout_seconds" {
@@ -36,7 +36,7 @@ variable "queue_visibility_timeout_seconds" {
 variable "image_optimizer_lambda_name" {
   description = "Name of the dev listing processor Lambda function."
   type        = string
-  default     = "vestio-dev-listing-processor-function"
+  default     = "dev-listing-processor-function"
 }
 
 variable "listing_processor_image_tag" {
@@ -53,14 +53,14 @@ variable "listing_processor_image_tag" {
 variable "watermark_text" {
   description = "Watermark text applied by the image optimizer Lambda."
   type        = string
-  default     = "VESTIO-DEV"
+  default     = "VESTYY-DEV"
 }
 
 # --- Cognito ---------------------------------------------------------------
 variable "cognito_name" {
   description = "Prefix for Cognito resources (pool \"<name>-users\", client \"<name>-backend\")."
   type        = string
-  default     = "vestio-dev"
+  default     = "dev-auth"
 }
 
 variable "secret_name_prefix" {
@@ -101,7 +101,7 @@ variable "backend_image_tag" {
 variable "backend_ecr_repository_uri" {
   description = "Full URI of the shared backend ECR repository."
   type        = string
-  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestio/backend"
+  default     = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestyy/backend"
 }
 
 variable "image_optimizer_ecr_repository_uri" {
@@ -137,7 +137,7 @@ variable "email_ecr_repository_uri" {
 }
 variable "email_from" {
   type    = string
-  default = "Vestio <onboarding@vestyy.com>"
+  default = "Vestyy <onboarding@vestyy.com>"
 }
 variable "email_site_url" {
   type    = string

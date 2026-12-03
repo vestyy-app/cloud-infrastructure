@@ -3,7 +3,7 @@
 listing_processor_image_tag = "1.7.0"
 backend_image_tag         = "1.20.0"
 
-# bucket_name           = "vestio-assets"
+# bucket_name           = "assets-187692046882-ca-central-1"
 # backend_instance_type = "t3.small"
 # backend_max_capacity  = 4
 
