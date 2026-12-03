@@ -117,3 +117,11 @@ output "assets_url" {
   description = "HTTPS base URL to prepend to public listing/profile image object keys."
   value       = "https://dev.static.vestyy.com"
 }
+
+output "email_lambda_alias_arn" {
+  description = "Direct invocation target for transactional email."
+  value       = module.email.invoke_arn
+}
+output "email_failure_queue_url" {
+  value = module.email.failure_queue_url
+}

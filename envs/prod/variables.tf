@@ -176,3 +176,25 @@ variable "realtime_alarm_actions" {
   type        = list(string)
   default     = []
 }
+
+variable "email_image_tag" {
+  description = "Released email Lambda image tag; publish this image before applying."
+  type        = string
+  default     = "0.1.0"
+  validation {
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.email_image_tag))
+    error_message = "email_image_tag must be a released semantic version."
+  }
+}
+variable "email_ecr_repository_uri" {
+  type    = string
+  default = "187692046882.dkr.ecr.ca-central-1.amazonaws.com/vestio/email-function"
+}
+variable "email_from" {
+  type    = string
+  default = "Vestio <onboarding@vestyy.com>"
+}
+variable "email_site_url" {
+  type    = string
+  default = "https://vestyy.com"
+}

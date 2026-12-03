@@ -9,3 +9,5 @@ backend_image_tag         = "1.20.0"
 # Optional infrastructure overrides:
 # bucket_name = "vestio-dev-assets"
 # queue_name  = "vestio-dev-image-optimizer"
+
+email_image_tag = "0.1.0"

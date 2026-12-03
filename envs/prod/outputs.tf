@@ -162,3 +162,11 @@ output "public_parameter_paths" {
   description = "Shared infrastructure configuration paths (legacy backend group)."
   value       = module.public_parameters.paths
 }
+
+output "email_lambda_alias_arn" {
+  description = "Direct invocation target for transactional email."
+  value       = module.email.invoke_arn
+}
+output "email_failure_queue_url" {
+  value = module.email.failure_queue_url
+}

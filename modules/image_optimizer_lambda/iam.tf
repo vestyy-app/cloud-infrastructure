@@ -89,3 +89,14 @@ resource "aws_iam_role_policy" "lambda" {
     }])
   })
 }
+
+resource "aws_iam_role_policy" "email" {
+  name = "invoke-email-lambda"
+  role = aws_iam_role.lambda.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow", Action = "lambda:InvokeFunction", Resource = var.email_lambda_arn
+    }]
+  })
+}
