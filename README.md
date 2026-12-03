@@ -86,15 +86,18 @@ starting point; resource naming defaults live in each environment's `variables.t
 ## State backend
 
 Each env uses its own S3 state key (`dev/terraform.tfstate`, `prod/terraform.tfstate`)
-in a shared bucket `terraform-state-187692046882-ca-central-1` with native S3 locking (`use_lockfile`,
-Terraform ≥ 1.10). Create the bucket once, manually, before the first init:
+in a shared bucket `vestio-terraform-state-cac1` with native S3 locking (`use_lockfile`,
+Terraform ≥ 1.10). Keep this existing backend bucket and state keys during the
+Vestyy rename; no state migration is required. Terraform initializes this backend
+before it can create application resources. For a new AWS account only, create
+the bucket once before the first init:
 
 ```bash
-aws s3api create-bucket --bucket terraform-state-187692046882-ca-central-1 \
+aws s3api create-bucket --bucket vestio-terraform-state-cac1 \
   --region ca-central-1 --create-bucket-configuration LocationConstraint=ca-central-1
-aws s3api put-bucket-versioning --bucket terraform-state-187692046882-ca-central-1 \
+aws s3api put-bucket-versioning --bucket vestio-terraform-state-cac1 \
   --versioning-configuration Status=Enabled
-aws s3api put-public-access-block --bucket terraform-state-187692046882-ca-central-1 \
+aws s3api put-public-access-block --bucket vestio-terraform-state-cac1 \
   --public-access-block-configuration \
   BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 ```
@@ -102,7 +105,7 @@ aws s3api put-public-access-block --bucket terraform-state-187692046882-ca-centr
 If you don't want remote state yet, comment out `backend.tf` and use local state
 (don't commit it — it's gitignored).
 
-### Existing deployment naming migration
+### Application resource naming changes
 
 The project tag and public brand are `vestyy`. AWS resource names use the service
 and environment, without a project prefix. Shared ECR repositories retain the
@@ -110,11 +113,9 @@ and environment, without a project prefix. Shared ECR repositories retain the
 uniqueness: `dev-assets-187692046882-ca-central-1` and
 `assets-187692046882-ca-central-1`.
 
-Existing deployments require a reviewed migration before applying these defaults:
+CI continues using the existing state to plan and apply the new application
+resource names. The backend bucket retains its original name. Before deploying:
 
-- Create and secure `terraform-state-187692046882-ca-central-1`, then migrate each
-  environment's existing state from `vestio-terraform-state-cac1`. Do not initialize
-  an empty replacement state or use `init -reconfigure` to bypass migration.
 - Review the plan for replacements of Lambda functions, IAM roles, queues, buckets,
   and backend resources. Preserve queued work and copy existing assets before
   switching traffic; existing buckets with objects cannot simply be replaced.
