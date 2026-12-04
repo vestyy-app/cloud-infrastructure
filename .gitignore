@@ -6,7 +6,10 @@
 crash.log
 crash.*.log
 
-# Real variable files may contain secrets — keep only the example
+# Local environment overrides may contain secrets. Release tags live in release.tfvars.
+envs/*/terraform.tfvars
+envs/*/*.auto.tfvars
+envs/*/*.auto.tfvars.json
 # Overrides
 override.tf
 override.tf.json

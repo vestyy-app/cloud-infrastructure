@@ -83,6 +83,8 @@ jobs:
     with:
       working-directory: envs/dev
       artifact-name: tfplan-dev
+      # Explicit var-file takes precedence over local tfvars and TF_VAR_* overrides.
+      env-vars: TF_CLI_ARGS_plan=-var-file=../../release.tfvars
       aws-region: ${{ vars.AWS_REGION || 'ca-central-1' }}
     secrets: inherit
 
@@ -145,9 +147,7 @@ jobs:
       working-directory: envs/prod
       artifact-name: tfplan-prod
       aws-region: ${{ vars.AWS_REGION || 'ca-central-1' }}
-      # Guarded: an unset variable must not override envs/prod/terraform.tfvars
-      # (or fail the plan with an empty value).
-      env-vars: ${{ vars.LISTING_PROCESSOR_IMAGE_TAG != '' && format('TF_VAR_listing_processor_image_tag={0}', vars.LISTING_PROCESSOR_IMAGE_TAG) || '' }}
+      env-vars: TF_CLI_ARGS_plan=-var-file=../../release.tfvars
     secrets: inherit
 
   apply-prod:
@@ -163,7 +163,6 @@ jobs:
       artifact-name: tfplan-prod
       environment: prod
       aws-region: ${{ vars.AWS_REGION || 'ca-central-1' }}
-      env-vars: ${{ vars.LISTING_PROCESSOR_IMAGE_TAG != '' && format('TF_VAR_listing_processor_image_tag={0}', vars.LISTING_PROCESSOR_IMAGE_TAG) || '' }}
     secrets: inherit
 
   version-prod:

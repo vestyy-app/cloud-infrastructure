@@ -19,7 +19,8 @@ modules/
 envs/
   dev/                     dev environment root (bucket + queue + dev Lambda + dev ECR + dev service role — NO ALB/ASG)
   prod/                    prod environment root (everything + prod service role + backend ALB/ASG)
-.gitlab-ci.yml             validate/plan/apply pipelines (admin key from CI/CD variables)
+release.tfvars             shared image tags promoted from dev to prod
+.github/workflows/workflow.yml  validate/plan/apply pipeline
 ```
 
 ## Environments — how dev and prod differ
@@ -39,14 +40,19 @@ envs/
 | State key | `dev/terraform.tfstate` | `prod/terraform.tfstate` |
 
 Branching model: **`dev` and `prod` branches, environment separation by directory.**
-Each branch contains the same `envs/` + `modules/` tree; the branch only selects
-which environment's pipeline runs — merges never copy code between branches.
-Workflow: branch off `dev`/`prod` → open an MR **targeting the env branch** → CI runs
-`terraform:validate` → after the MR is accepted and merged, the post-merge pipeline on
-the env branch applies it (dev automatically, prod manually). Applies never run on merge
-requests, and MRs never receive cloud credentials (protected CI variables are only
-available on the protected `dev`/`prod` branches). Recommended: protect both branches
-(MR approval required, no direct pushes) and protect the `prod` CI environment.
+CI selects `envs/dev` for a push to `dev` and `envs/prod` for a push to `prod`.
+Both plan jobs load the root `release.tfvars` from the checked-out commit.
+
+Application release pipelines open PRs against `dev` updating their component's
+image tag in `release.tfvars`. After testing dev, promote the `dev` commits to
+`prod` through your normal merge/rebase PR. That promotion carries the exact same
+backend, listing processor, and email tags; no separate prod version-bump PR or
+GitHub version variable is needed. The file can differ between branches until
+promotion, so a new dev release does not change prod early. Keep prod-specific
+infrastructure settings in `envs/prod`, outside the shared release file.
+
+Prod apply uses the saved prod plan and the existing GitHub `prod` environment
+approval gate. Protect both branches and configure required reviewers for prod.
 
 ## Usage
 
@@ -58,7 +64,7 @@ cd envs/prod        # or envs/dev
 terraform init
 terraform fmt -check -recursive
 terraform validate
-terraform plan
+terraform plan -var-file=../../release.tfvars
 ```
 
 ## Apply policy — plan and validate only
@@ -76,12 +82,21 @@ The only allowed default flow is:
 
 Run `terraform apply` **only** when the user explicitly asks for it and confirms
 the environment, the plan, and the expected changes. If there is any doubt, stop
-and ask first. The GitLab pipeline's own apply jobs are defined separately in
-`.gitlab-ci.yml`; this policy covers manual and agent-run commands.
+and ask first. The GitHub Actions pipeline's existing apply jobs are defined separately in
+`.github/workflows/workflow.yml`; this policy covers manual and agent-run commands.
 
-Each environment requires explicit released image tags in `terraform.tfvars`
-or the corresponding `TF_VAR_` variables. Use `terraform.tfvars.example` as a
-starting point; resource naming defaults live in each environment's `variables.tf`.
+Released image tags are tracked once in the root `release.tfvars`. Both CI plan
+jobs pass `-var-file=../../release.tfvars` using `TF_CLI_ARGS_plan`; this explicit
+file takes precedence over local tfvars and `TF_VAR_*` image tags. Apply consumes
+the saved plan, so it uses exactly the versions reviewed during planning.
+For local plans, pass the same `-var-file` argument as shown above. Environment
+resource naming defaults live in each environment's `variables.tf`.
+
+When rolling out this migration, publish the shared `bump-infra-tag` action change
+first, then merge the infra change into dev. The action defaults to `release.tfvars`
+and supports callers still passing `envs/dev/terraform.tfvars`: it redirects to the
+shared file when the old file is absent. This keeps older email/listing processor
+release workflows working during migration. Then promote the infra commits to prod.
 
 ## State backend
 
@@ -156,7 +171,8 @@ Do **not** commit placeholder secrets to be sed-replaced in CI. Instead:
 - **CI** → secrets are masked, protected CI/CD variables. Runtime secrets are
   not passed through Terraform at all: they live in Secrets Manager and the
   backend launch template reads them at boot via the instance profile.
-- **Local runs** → untracked `terraform.tfvars` (gitignored) or shell exports.
+- **Release versions** → tracked root `release.tfvars`, shared by both environments.
+- **Local runs** → untracked environment `terraform.tfvars` (gitignored) or shell exports.
 - If you already run **HashiCorp Vault**, prefer it for secret env vars over CI
   variables: authenticate the job to Vault (AppRole/JWT auth) and `vault read` the
   values in `before_script`, exporting them as `TF_VAR_*`.
@@ -189,7 +205,7 @@ not IAM — keep `prod` apply manual and protect the `prod` branch/environment
 CI variables (prefer IAM Identity Center short-lived tokens if your plan supports
 them — same variables, no storage of static keys at all).
 
-`listing_processor_image_tag` is required (`terraform.tfvars` or `TF_VAR_listing_processor_image_tag`). Plan fails if it is missing or empty.
+`listing_processor_image_tag` is required in `release.tfvars`. Plan fails if it is missing or empty.
 
 ## Cognito (both environments)
 
@@ -305,8 +321,8 @@ Notes:
 
 ## The image-optimizer Lambda
 
-`listing_processor_image_tag` has no default. Set it in tfvars (or
-`TF_VAR_listing_processor_image_tag`) to the tag already pushed to ECR. Plan fails
+`listing_processor_image_tag` has no default. Set it in the shared `release.tfvars`
+to the tag already pushed to ECR. Plan fails
 when the variable is missing, null, or empty, and the function is always created
 from `<image_optimizer_ecr_repository_uri>:<listing_processor_image_tag>`.
 
@@ -682,8 +698,8 @@ change notifications.
 
 `modules/email_lambda` deploys a Java container Lambda with a versioned `live`
 alias. Both environments reference the separately released `vestyy/email-function` ECR
-image. `email_function_image_tag` is required and has no default; set it in tfvars or
-`TF_VAR_email_function_image_tag` and publish that image before apply. Missing, empty, or
+image. `email_function_image_tag` is required and has no default; set it in the shared
+`release.tfvars` and publish that image before apply. Missing, empty, or
 invalid email tags fail planning. The functions are named `dev-email-function`
 and `prod-email-function`. Backend image tags also require an explicit value.
 The shared ECR repository is manually managed, like the other service repositories.
