@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Name of the IAM role and instance profile, e.g. vestio-prod-service-role."
+  description = "Name of the IAM role and instance profile, e.g. prod-service-role."
   type        = string
 }
 

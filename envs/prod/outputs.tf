@@ -1,11 +1,11 @@
 output "bucket_name" {
   description = "Name of the prod assets bucket (static/, listings/, users/ prefixes)."
-  value       = module.storage.bucket
+  value       = module.active_storage.bucket
 }
 
 output "bucket_arn" {
   description = "ARN of the prod assets bucket."
-  value       = module.storage.bucket_arn
+  value       = module.active_storage.bucket_arn
 }
 
 output "assets_cloudfront_distribution_id" {
@@ -39,7 +39,7 @@ output "image_optimizer_lambda_name" {
 }
 
 output "backend_alb_dns_name" {
-  description = "Public DNS name of the vestio-backend ALB."
+  description = "Public DNS name of the backend ALB."
   value       = module.backend.alb_dns_name
 }
 
@@ -51,6 +51,11 @@ output "backend_url" {
 output "backend_cloudfront_distribution_id" {
   description = "CloudFront distribution serving the production backend."
   value       = aws_cloudfront_distribution.backend.id
+}
+
+output "backend_waf_web_acl_arn" {
+  description = "CloudFront-scoped WAF protecting the public production backend."
+  value       = aws_wafv2_web_acl.backend.arn
 }
 
 output "backend_cloudfront_domain_name" {
@@ -114,12 +119,12 @@ output "service_role_instance_profile_name" {
 }
 
 output "backend_asg_name" {
-  description = "Name of the vestio-backend Auto Scaling Group."
+  description = "Name of the backend Auto Scaling Group."
   value       = module.backend.asg_name
 }
 
 output "vpc_id" {
-  description = "ID of the vestio-backend VPC."
+  description = "ID of the backend VPC."
   value       = module.backend.vpc_id
 }
 
@@ -169,4 +174,9 @@ output "email_lambda_alias_arn" {
 }
 output "email_failure_queue_url" {
   value = module.email.failure_queue_url
+}
+
+output "retained_bucket_name" {
+  description = "Old assets bucket retained for manual copying; applications use bucket_name instead."
+  value       = module.storage.bucket
 }

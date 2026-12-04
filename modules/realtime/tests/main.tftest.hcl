@@ -21,7 +21,7 @@ mock_provider "aws" {
 }
 
 variables {
-  name                 = "vestio-test-realtime"
+  name                 = "test-realtime"
   cognito_user_pool_id = "ca-central-1_test"
   cognito_client_id    = "testclient123"
 }

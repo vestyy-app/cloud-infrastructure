@@ -3,7 +3,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "vestio"
+      Project     = "vestyy"
       Environment = "dev"
       ManagedBy   = "terraform"
       Repository  = "aws-infra"
@@ -18,7 +18,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "vestio"
+      Project     = "vestyy"
       Environment = "dev"
       ManagedBy   = "terraform"
       Repository  = "aws-infra"

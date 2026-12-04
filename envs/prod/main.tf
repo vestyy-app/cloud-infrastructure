@@ -7,14 +7,24 @@ locals {
     module.realtime.backend_environment,
     {
       AWS_REGION                 = var.aws_region
-      BUCKET_NAME                = module.storage.bucket
+      BUCKET_NAME                = module.active_storage.bucket
       EMAIL_LAMBDA_FUNCTION_NAME = module.email.invoke_arn
     },
     var.backend_environment,
   )
 }
 
+# Preserve existing Terraform addresses and the old bucket for manual data copying.
 module "storage" {
+  source = "../../modules/storage"
+
+  bucket_name                 = var.retained_bucket_name
+  cors_allowed_origins        = var.cors_allowed_origins
+  cloudfront_distribution_arn = aws_cloudfront_distribution.assets.arn
+}
+
+# Active storage: applications and CloudFront use the new bucket immediately.
+module "active_storage" {
   source = "../../modules/storage"
 
   bucket_name                 = var.bucket_name
@@ -45,18 +55,18 @@ module "app_config" {
   secret_name_prefix           = var.secret_name_prefix
   cognito_secret_arns          = module.cognito.secret_arns
   external_secrets             = { for key, value in var.external_secrets : key => value if key != "RESEND_API_KEY" }
-  assets_bucket_name           = module.storage.bucket
+  assets_bucket_name           = module.active_storage.bucket
   image_optimization_queue_url = module.queue.queue_url
 }
 
 # EC2 service role for this environment (S3, SQS, Cognito secret read, Cognito
-# admin auth). Also used by the vestio-frontend service when it gets servers.
+# admin auth). Also used by the frontend service when it gets servers.
 module "service_role" {
   source = "../../modules/service_role"
 
   email_lambda_arn          = module.email.invoke_arn
-  name                      = "vestio-prod-service-role"
-  bucket_arn                = module.storage.bucket_arn
+  name                      = "prod-service-role"
+  bucket_arn                = module.active_storage.bucket_arn
   queue_arn                 = module.queue.queue_arn
   secret_read_arns          = module.app_config.secret_read_arns
   cognito_user_pool_arn     = module.cognito.user_pool_arn
@@ -70,9 +80,9 @@ module "image_optimizer" {
 
   name                       = var.image_optimizer_lambda_name
   deployment_environment     = "prod"
-  image_uri                  = "${var.image_optimizer_ecr_repository_uri}:${var.image_optimizer_image_tag}"
-  bucket_name                = module.storage.bucket
-  bucket_arn                 = module.storage.bucket_arn
+  image_uri                  = "${var.image_optimizer_ecr_repository_uri}:${var.listing_processor_image_tag}"
+  bucket_name                = module.active_storage.bucket
+  bucket_arn                 = module.active_storage.bucket_arn
   queue_url                  = module.queue.queue_url
   queue_arn                  = module.queue.queue_arn
   watermark_text             = var.watermark_text
@@ -85,7 +95,7 @@ module "image_optimizer" {
 module "backend" {
   source = "../../modules/backend"
 
-  name_prefix           = "vestio-backend"
+  name_prefix           = "backend"
   vpc_cidr              = var.backend_vpc_cidr
   instance_type         = var.backend_instance_type
   desired_capacity      = var.backend_desired_capacity
@@ -108,7 +118,7 @@ module "backend" {
 module "realtime" {
   source = "../../modules/realtime"
 
-  name                 = "vestio-prod-realtime"
+  name                 = "prod-realtime"
   cognito_user_pool_id = module.cognito.user_pool_id
   cognito_client_id    = module.cognito.client_id
   alarm_actions        = var.realtime_alarm_actions
@@ -141,8 +151,8 @@ data "aws_secretsmanager_secret" "resend" {
 
 module "email" {
   source    = "../../modules/email_lambda"
-  name      = "vestio-prod-email"
-  image_uri = "${var.email_ecr_repository_uri}:${var.email_image_tag}"
+  name      = "prod-email-function"
+  image_uri = "${var.email_ecr_repository_uri}:${var.email_function_image_tag}"
   resend_secret = {
     arn        = data.aws_secretsmanager_secret.resend.arn
     kms_key_id = data.aws_secretsmanager_secret.resend.kms_key_id

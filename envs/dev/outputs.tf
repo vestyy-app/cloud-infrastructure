@@ -1,11 +1,11 @@
 output "bucket_name" {
   description = "Name of the dev assets bucket (static/, listings/, users/ prefixes)."
-  value       = module.storage.bucket
+  value       = module.active_storage.bucket
 }
 
 output "bucket_arn" {
   description = "ARN of the dev assets bucket."
-  value       = module.storage.bucket_arn
+  value       = module.active_storage.bucket_arn
 }
 
 output "image_optimizer_queue_url" {
@@ -124,4 +124,14 @@ output "email_lambda_alias_arn" {
 }
 output "email_failure_queue_url" {
   value = module.email.failure_queue_url
+}
+
+output "retained_bucket_name" {
+  description = "Old assets bucket retained for manual copying; applications use bucket_name instead."
+  value       = module.storage.bucket
+}
+
+output "previous_bucket_name" {
+  description = "Previously created numbered bucket retained for any files uploaded before the final naming change."
+  value       = module.assets_storage.bucket
 }

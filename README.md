@@ -1,6 +1,6 @@
-# aws-infra (Vestio)
+# aws-infra (Vestyy)
 
-Terraform-managed AWS infrastructure for Vestio, in **ca-central-1**.
+Terraform-managed AWS infrastructure for Vestyy, in **ca-central-1**.
 
 ## Repository layout
 
@@ -18,7 +18,7 @@ modules/
   backend/                 dedicated VPC, ALB, target group, launch template, ASG, user-data (fetches secrets at boot)
 envs/
   dev/                     dev environment root (bucket + queue + dev Lambda + dev ECR + dev service role — NO ALB/ASG)
-  prod/                    prod environment root (everything + prod service role + vestio-backend ALB/ASG)
+  prod/                    prod environment root (everything + prod service role + backend ALB/ASG)
 .gitlab-ci.yml             validate/plan/apply pipelines (admin key from CI/CD variables)
 ```
 
@@ -26,16 +26,16 @@ envs/
 
 | | dev | prod |
 |---|---|---|
-| Bucket | `vestio-dev-assets` | `vestio-assets` |
-| EC2 service role | `vestio-dev-service-role` (instance profile) | `vestio-prod-service-role` (instance profile) |
-| Cognito | `vestio-dev-users` pool + client | `vestio-users` pool + client |
-| AppSync Events | `vestio-dev-realtime` | `vestio-prod-realtime` |
+| Bucket | `vestyy-dev-assets` | `vestyy-prod-assets` |
+| EC2 service role | `dev-service-role` (instance profile) | `prod-service-role` (instance profile) |
+| Cognito | `dev-auth-users` pool + client | `auth-users` pool + client |
+| AppSync Events | `dev-realtime` | `prod-realtime` |
 | Prefixes | `static/`, `listings/`, `users/` (placeholder folders created) | same |
-| SQS | `vestio-dev-image-optimizer` (+ DLQ) | `vestio-image-optimizer` (+ DLQ) |
-| Lambda | `vestio-dev-image-optimizer` | `vestio-image-optimizer` |
-| ECR | `vestio/dev-vestio-backend`, `vestio/dev-image-optimizer` | `vestio/vestio-backend`, `vestio/image-optimizer` |
-| ALB / ASG / EC2 | **none** | `vestio-backend-alb` + `vestio-backend-asg` (1–4 × t3.small) |
-| Watermark | `VESTIO-DEV` | `VESTIO` |
+| SQS | `dev-listing-processor` (+ DLQ) | `listing-processor` (+ DLQ) |
+| Lambda | `dev-listing-processor-function` | `listing-processor-function` |
+| ECR | `vestyy/backend`, `vestyy/listing-processor-function` | `vestyy/backend`, `vestyy/listing-processor-function` |
+| ALB / ASG / EC2 | **none** | `backend-alb` + `backend-asg` (1–4 × t3.small) |
+| Watermark | `VESTYY-DEV` | `VESTYY` |
 | State key | `dev/terraform.tfstate` | `prod/terraform.tfstate` |
 
 Branching model: **`dev` and `prod` branches, environment separation by directory.**
@@ -79,27 +79,74 @@ the environment, the plan, and the expected changes. If there is any doubt, stop
 and ask first. The GitLab pipeline's own apply jobs are defined separately in
 `.gitlab-ci.yml`; this policy covers manual and agent-run commands.
 
-No `terraform.tfvars` is required — all non-secret defaults live in each env's
-`variables.tf`. Optional overrides: copy `terraform.tfvars.example` (gitignored) and adjust.
+Each environment requires explicit released image tags in `terraform.tfvars`
+or the corresponding `TF_VAR_` variables. Use `terraform.tfvars.example` as a
+starting point; resource naming defaults live in each environment's `variables.tf`.
 
 ## State backend
 
 Each env uses its own S3 state key (`dev/terraform.tfstate`, `prod/terraform.tfstate`)
-in a shared bucket `vestio-terraform-state` with native S3 locking (`use_lockfile`,
-Terraform ≥ 1.10). Create the bucket once, manually, before the first init:
+in a shared bucket `vestio-terraform-state-cac1` with native S3 locking (`use_lockfile`,
+Terraform ≥ 1.10). Keep this existing backend bucket and state keys during the
+Vestyy rename; no state migration is required. Terraform initializes this backend
+before it can create application resources. For a new AWS account only, create
+the bucket once before the first init:
 
 ```bash
-aws s3api create-bucket --bucket vestio-terraform-state \
+aws s3api create-bucket --bucket vestio-terraform-state-cac1 \
   --region ca-central-1 --create-bucket-configuration LocationConstraint=ca-central-1
-aws s3api put-bucket-versioning --bucket vestio-terraform-state \
+aws s3api put-bucket-versioning --bucket vestio-terraform-state-cac1 \
   --versioning-configuration Status=Enabled
-aws s3api put-public-access-block --bucket vestio-terraform-state \
+aws s3api put-public-access-block --bucket vestio-terraform-state-cac1 \
   --public-access-block-configuration \
   BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
 ```
 
 If you don't want remote state yet, comment out `backend.tf` and use local state
 (don't commit it — it's gitignored).
+
+### Application resource naming changes
+
+The project tag and public brand are `vestyy`. Most AWS resource names use the service
+and environment, without a project prefix. Shared ECR repositories retain the
+`vestyy/` namespace. Asset buckets use the shorter project-qualified names
+`vestyy-dev-assets` and `vestyy-prod-assets`; S3 still requires global uniqueness.
+
+CI continues using the existing state to plan and apply the new application
+resource names. The Terraform state bucket retains its original name. The existing
+asset buckets remain managed at `module.storage`, using `retained_bucket_name`
+(`vestio-dev-assets` / `vestio-assets`). New buckets are created at
+`module.active_storage`; CloudFront, backend configuration, IAM permissions and the
+listing processor use these new buckets immediately. Bucket deletion is blocked
+by `prevent_destroy` and `force_destroy = false`. Before deploying:
+
+- Review the plan for replacements of Lambda functions, IAM roles, queues, and
+  backend resources. Asset buckets should be retained or created, not replaced.
+  Preserve queued work when switching queues.
+- Publish the released backend image to `vestyy/backend` before deploying it.
+  Terraform passes the new bucket, queue, and email alias values to its consumers.
+- Keep `static.vestyy.com`, `dev.static.vestyy.com`, and `api.vestyy.com` as the public
+  endpoints. Local backend defaults now use the renamed dev bucket and queue.
+
+After CI provisions the new buckets, copy the existing files manually:
+
+```bash
+aws s3 sync s3://vestio-dev-assets s3://vestyy-dev-assets
+# Run separately for production after deploying its configuration:
+aws s3 sync s3://vestio-assets s3://vestyy-prod-assets
+```
+
+Services switch immediately, so existing images can be unavailable until the copy
+finishes. Pause writes during the final copy and verify object counts and public
+image URLs. These sync commands copy current objects, not historical versions;
+the old versioned buckets remain available. Do not add `--delete` to the copy.
+The `bucket_name` output identifies active storage; `retained_bucket_name`
+identifies the original copy source. Dev also retains the previously created
+`dev-assets-187692046882-ca-central-1` bucket at `module.assets_storage` and exposes
+it as `previous_bucket_name`; copy any newer files from it as needed before
+retiring it. No numbered bucket is provisioned in prod.
+
+Changing these files does not migrate state, copy assets, or rename live resources.
 
 ## Secrets policy — no placeholders in Git
 
@@ -142,12 +189,12 @@ not IAM — keep `prod` apply manual and protect the `prod` branch/environment
 CI variables (prefer IAM Identity Center short-lived tokens if your plan supports
 them — same variables, no storage of static keys at all).
 
-`image_optimizer_image_tag` is required (`terraform.tfvars` or `TF_VAR_image_optimizer_image_tag`). Plan fails if it is missing or empty.
+`listing_processor_image_tag` is required (`terraform.tfvars` or `TF_VAR_listing_processor_image_tag`). Plan fails if it is missing or empty.
 
 ## Cognito (both environments)
 
-Each env creates an **email-based** Cognito user pool (`vestio-dev-users` /
-`vestio-users`) and an app client (`generate_secret = true`, SRP + password + refresh +
+Each env creates an **email-based** Cognito user pool (`dev-auth-users` /
+`auth-users`) and an app client (`generate_secret = true`, SRP + password + refresh +
 **admin-password** auth flows — the backend's `/api/auth/login` uses `ADMIN_NO_SRP_AUTH` —
 access token 1h / ID token 24h / refresh 30d, min password length 12 with
 all character classes, admin-only recovery, MFA off by default).
@@ -205,7 +252,7 @@ Terraform passes the primary JDBC secret ARN to the image optimizer. The Lambda 
 
 At boot, user-data calls `secretsmanager:GetSecretValue` for each allowlisted
 secret through the instance profile, writes the configured environment variable
-names to `/etc/vestio-backend.env` (mode `600`), and starts the container with
+names to `/etc/backend.env` (mode `600`), and starts the container with
 `docker run --env-file`. Secret values never appear in Terraform, the launch
 template, tfvars, CI variables, `docker run` arguments, or cloud-init logs.
 
@@ -258,10 +305,10 @@ Notes:
 
 ## The image-optimizer Lambda
 
-`image_optimizer_image_tag` has no default. Set it in tfvars (or
-`TF_VAR_image_optimizer_image_tag`) to the tag already pushed to ECR. Plan fails
+`listing_processor_image_tag` has no default. Set it in tfvars (or
+`TF_VAR_listing_processor_image_tag`) to the tag already pushed to ECR. Plan fails
 when the variable is missing, null, or empty, and the function is always created
-from `<image_optimizer_ecr_repository_uri>:<image_optimizer_image_tag>`.
+from `<image_optimizer_ecr_repository_uri>:<listing_processor_image_tag>`.
 
 ### Releases: versions + `live` alias (blue-green flip)
 
@@ -285,13 +332,13 @@ The Lambda consumes listing image events from SQS, writes WebP renditions to S3,
 
 The existing Lambda execution role has `secretsmanager:GetSecretValue` on its environment's JDBC secret. For a customer-managed KMS key, it also gets `kms:Decrypt` on that key, scoped to the secret's encryption context. The KMS key policy must allow the role to use this grant. The Lambda must be able to reach the PostgreSQL endpoint from its runtime network.
 
-## vestio-backend ASG (prod only)
+## backend ASG (prod only)
 
 Instances boot with Docker, authenticate to ECR, pull
-`vestio/vestio-backend:<backend_image_tag>`, and run it on port **80 → 8080**,
-logging to `/var/log/vestio-backend`.
+`vestyy/backend:<backend_image_tag>`, and run it on port **80 → 8080**,
+logging to `/var/log/backend`.
 
-- **Health check:** path `/`, matcher `200-399`. vestio-backend has no Spring
+- **Health check:** path `/`, matcher `200-399`. backend has no Spring
   Actuator yet; if Spring Security rejects unauthenticated probes, set
   `backend_health_check_matcher = "200-403"` (untracked tfvars or `TF_VAR_*`), or add
   Actuator and point `backend_health_check_path` at `/actuator/health`.
@@ -308,7 +355,7 @@ logging to `/var/log/vestio-backend`.
 
 ### Production backend domain and CloudFront
 
-Production traffic follows `https://api.vestyy.com` → CloudFront → HTTPS ALB →
+Production traffic follows `https://api.vestyy.com` → CloudFront + AWS WAF → HTTPS ALB →
 backend ASG. Dev has no backend ALB/ASG or backend domain records.
 
 `envs/prod/backend_edge.tf` looks up the **existing public hosted zone** for
@@ -328,6 +375,7 @@ The configuration is controlled by these production variables:
 |---|---|
 | `backend_domain_name` | `api.vestyy.com` |
 | `backend_hosted_zone_name` | `vestyy.com`, an existing public zone |
+| `backend_waf_rate_limit` | 2,000 requests per viewer IP over five minutes |
 
 No certificate ARNs are supplied by users or CI. Terraform creates both
 certificates, waits for DNS validation, and wires their ARNs into the ALB and
@@ -351,8 +399,26 @@ header value is sensitive and stored in Terraform state; do not publish it or
 saved plans. This prevents another CloudFront distribution from bypassing ours.
 The ALB-to-instance hop remains HTTP inside the VPC, restricted by security groups.
 
+`envs/prod/backend_waf.tf` attaches a `CLOUDFRONT` WAFv2 web ACL in `us-east-1`
+directly to the backend distribution. It allows public requests by default and
+enforces AWS managed Common, Known Bad Inputs, and Amazon IP Reputation rules,
+plus an IP rate rule that blocks excessive requests. Rate limiting is approximate;
+clients sharing a NAT share the allowance. Adjust `backend_waf_rate_limit` for
+expected traffic before deployment.
+
+The Common rule set's `SizeRestrictions_BODY` rule counts instead of blocking so
+legitimate image uploads and API payloads above 8 KiB can pass. Other managed
+rules still enforce their actions; body inspection covers CloudFront's default
+first 16 KiB, not an entire large upload. See the
+[AWS managed rule reference](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html).
+CloudWatch WAF counters are enabled; sampled requests are disabled to avoid
+retaining API credentials or payloads. Full WAF request logging is not configured.
+Review managed-rule false positives against normal authenticated requests,
+profile uploads, and CORS before rollout. WAF adds usage charges. The ACL ARN is
+exported as `backend_waf_web_acl_arn`.
+
 The deployment identity needs permissions for Route 53 records/zone lookup,
-ACM in both regions, CloudFront, and the existing ALB/security-group operations.
+ACM in both regions, CloudFront, WAFv2 in `us-east-1`, and the existing ALB/security-group operations.
 Certificate validation and CloudFront deployment can take several minutes.
 Changing ALB ingress can briefly interrupt direct clients during migration;
 switch application configuration to `backend_url` and review the full prod plan.
@@ -379,8 +445,8 @@ application assets bucket; there is no enable/disable flag:
 
 | Environment | Bucket | Public image base URL |
 |---|---|---|
-| prod | `vestio-assets` | `https://static.vestyy.com` |
-| dev | `vestio-dev-assets` | `https://dev.static.vestyy.com` |
+| prod | `vestyy-prod-assets` | `https://static.vestyy.com` |
+| dev | `vestyy-dev-assets` | `https://dev.static.vestyy.com` |
 
 Each environment’s `assets_edge.tf` provisions
 a DNS-validated ACM certificate in `us-east-1` and A/AAAA aliases in the existing
@@ -434,7 +500,7 @@ only so the prefixes render in the console. Disable with
 ## Chat and live notifications — AppSync Events
 
 `modules/realtime` creates a dedicated Event API in each environment:
-`vestio-dev-realtime` and `vestio-prod-realtime`, in the configured AWS region.
+`dev-realtime` and `prod-realtime`, in the configured AWS region.
 It creates the `chat` and `notifications` namespaces, error-level CloudWatch
 logging with seven-day retention, and four CloudWatch alarms per environment.
 There are no additional chat servers, Redis clusters, Lambda authorizers, or
@@ -585,8 +651,8 @@ before apply. The local helper and validation tests perform no SSM writes.
 
 ### Public profile images
 
-User images reuse the existing environment assets bucket (`vestio-dev-assets`
-or `vestio-assets`), under `users/{userId}/profile/{randomUuid}.{jpg|png|webp}`.
+User images reuse the existing environment assets bucket (`vestyy-dev-assets`
+or `vestyy-prod-assets`), under `users/{userId}/profile/{randomUuid}.{jpg|png|webp}`.
 The storage bucket policy grants `GetObject` only for these image paths,
 in addition to the existing listing-image paths, through CloudFront OAC in both
 environments. Other user assets remain private.
@@ -595,7 +661,7 @@ uploads are synchronous backend-to-S3 writes and do not publish to the optimizer
 queue or introduce bucket notifications.
 
 Generate and review plans for each environment before deployment, with the
-required `image_optimizer_image_tag` configured. Review any unrelated optimizer
+required `listing_processor_image_tag` configured. Review any unrelated optimizer
 changes separately and follow the existing apply policy.
 
 ### Backend-owned account confirmation
@@ -615,10 +681,13 @@ change notifications.
 ## Dedicated email Lambda
 
 `modules/email_lambda` deploys a Java container Lambda with a versioned `live`
-alias. Both environments reference the separately released `vestio/email-function` ECR
-image (`email_image_tag`, scaffold value `0.1.0`); publish that image before apply.
+alias. Both environments reference the separately released `vestyy/email-function` ECR
+image. `email_function_image_tag` is required and has no default; set it in tfvars or
+`TF_VAR_email_function_image_tag` and publish that image before apply. Missing, empty, or
+invalid email tags fail planning. The functions are named `dev-email-function`
+and `prod-email-function`. Backend image tags also require an explicit value.
 The shared ECR repository is manually managed, like the other service repositories.
-The new service source is the sibling `lambda-email` project.
+The new service source is the sibling `email-function` project.
 
 The function reads only `${secret_name_prefix}RESEND_API_KEY` from Secrets Manager;
 backend external-secret maps filter out `RESEND_API_KEY` in both environments.

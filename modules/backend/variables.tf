@@ -1,7 +1,7 @@
 variable "name_prefix" {
   description = "Prefix for resource names in this module."
   type        = string
-  default     = "vestio-backend"
+  default     = "backend"
 }
 
 variable "vpc_cidr" {
@@ -53,7 +53,7 @@ variable "host_port" {
 }
 
 variable "health_check_path" {
-  description = "ALB health check path. vestio-backend has no actuator yet; '/' is used by default."
+  description = "ALB health check path. backend has no actuator yet; '/' is used by default."
   type        = string
   default     = "/"
 }
@@ -129,9 +129,14 @@ variable "ecr_repository_url" {
 }
 
 variable "image_tag" {
-  description = "Tag of the app image to run on instances."
+  description = "Required tag of the app image to run on instances."
   type        = string
-  default     = "latest"
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.image_tag)) > 0
+    error_message = "image_tag must be set to a non-empty image tag."
+  }
 }
 
 variable "service_role_name" {

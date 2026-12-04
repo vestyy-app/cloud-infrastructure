@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Name prefix for Cognito resources, e.g. \"vestio\" (prod) or \"vestio-dev\" (dev)."
+  description = "Name prefix for Cognito resources, e.g. \"auth\" (prod) or \"dev-auth\" (dev)."
   type        = string
 }
 

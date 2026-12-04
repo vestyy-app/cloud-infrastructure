@@ -1,13 +1,13 @@
 # Non-secret release tags tracked in envs/dev/terraform.tfvars.
 # The Lambda and backend release pipelines open PRs updating their own tags.
-image_optimizer_image_tag = "1.7.0"
+listing_processor_image_tag = "1.7.0"
 backend_image_tag         = "1.20.0"
 
 # Dev tracks the backend release only; it does not provision backend servers.
 # Production promotion sets backend_image_tag separately in the prod environment.
 
 # Optional infrastructure overrides:
-# bucket_name = "vestio-dev-assets"
-# queue_name  = "vestio-dev-image-optimizer"
+# bucket_name = "vestyy-dev-assets"
+# queue_name  = "dev-listing-processor"
 
-email_image_tag = "0.1.0"
+email_function_image_tag = "0.1.0"

@@ -7,15 +7,15 @@ yum install -y docker awscli amazon-cloudwatch-agent
 systemctl enable --now docker
 
 # App log directory (mounted into the container at /logs)
-mkdir -p /var/log/vestio-backend
-chmod 777 /var/log/vestio-backend
+mkdir -p /var/log/backend
+chmod 777 /var/log/backend
 
 # Fetch the allowlisted secrets from Secrets Manager using the instance profile.
 # Only secret names and their target environment-variable names are baked into
 # the launch template; values are written to a root-only env file so they never
 # appear in user-data, cloud-init logs or the docker command line. Do not add
 # `set -x` to this script.
-ENV_FILE=/etc/vestio-backend.env
+ENV_FILE=/etc/backend.env
 install -m 600 /dev/null "$ENV_FILE"
 
 %{ for env_name, secret_name in secret_names ~}
@@ -32,14 +32,14 @@ install -m 600 /dev/null "$ENV_FILE"
 aws ecr get-login-password --region ${aws_region} \
   | docker login --username AWS --password-stdin $(echo "${ecr_url}" | cut -d/ -f1)
 
-# Pull and run the vestio-backend container
+# Pull and run the backend container
 docker pull ${ecr_url}:${image_tag}
-docker rm -f vestio-backend || true
+docker rm -f backend || true
 docker run -d \
-  --name vestio-backend \
+  --name backend \
   --restart always \
   -p ${host_port}:${app_port} \
-  -v /var/log/vestio-backend:/logs \
+  -v /var/log/backend:/logs \
   -e LOGGING_FILE_NAME=/logs/app.log \
   --env-file "$ENV_FILE" \
   ${env_exports} \
