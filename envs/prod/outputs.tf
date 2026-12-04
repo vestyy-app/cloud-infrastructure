@@ -53,6 +53,11 @@ output "backend_cloudfront_distribution_id" {
   value       = aws_cloudfront_distribution.backend.id
 }
 
+output "backend_waf_web_acl_arn" {
+  description = "CloudFront-scoped WAF protecting the public production backend."
+  value       = aws_wafv2_web_acl.backend.arn
+}
+
 output "backend_cloudfront_domain_name" {
   description = "CloudFront DNS target; clients should use backend_url so Host matches the ALB certificate."
   value       = aws_cloudfront_distribution.backend.domain_name

@@ -11,6 +11,7 @@ backend_image_tag         = "1.20.0"
 # and publishes api.vestyy.com -> CloudFront -> HTTPS ALB.
 # backend_domain_name      = "api.vestyy.com"
 # backend_hosted_zone_name = "vestyy.com"
+# backend_waf_rate_limit   = 2000 # requests per viewer IP per five minutes
 # Certificate ARNs are wired internally; no certificate inputs are needed.
 
 # Widen if Spring Security rejects unauthenticated health probes.

@@ -162,6 +162,18 @@ variable "backend_hosted_zone_name" {
   default     = "vestyy.com"
 }
 
+variable "backend_waf_rate_limit" {
+  description = "WAF per-viewer-IP request limit over a rolling five-minute window; shared NAT clients share this allowance."
+  type        = number
+  default     = 2000
+  nullable    = false
+
+  validation {
+    condition     = var.backend_waf_rate_limit >= 10 && var.backend_waf_rate_limit <= 2000000000 && floor(var.backend_waf_rate_limit) == var.backend_waf_rate_limit
+    error_message = "backend_waf_rate_limit must be an integer between 10 and 2000000000."
+  }
+}
+
 variable "backend_environment" {
   description = "Non-secret environment variables for the backend container (BUCKET_NAME and AWS_REGION are added automatically). Secrets are read from Secrets Manager at boot."
   type        = map(string)
