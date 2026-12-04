@@ -52,13 +52,13 @@ variable "image_optimizer_lambda_name" {
 }
 
 variable "listing_processor_image_tag" {
-  description = "Tag of the listing processor image to deploy. Required in tfvars; plan fails if it is missing or empty."
+  description = "Tag of the listing processor image to deploy. Required in the shared release.tfvars; plan fails if it is missing or empty."
   type        = string
   nullable    = false
 
   validation {
     condition     = length(trimspace(var.listing_processor_image_tag)) > 0
-    error_message = "listing_processor_image_tag must be set in tfvars to a non-empty image tag."
+    error_message = "listing_processor_image_tag must be set to a non-empty image tag."
   }
 }
 
@@ -98,7 +98,7 @@ variable "external_secrets" {
 
 # Release tracking only: dev does not provision backend servers.
 variable "backend_image_tag" {
-  description = "Released backend image tag tracked by dev. Production promotion sets backend_image_tag separately in prod."
+  description = "Released backend image tag from the shared release.tfvars; promoted unchanged to prod."
   type        = string
   nullable    = false
 
