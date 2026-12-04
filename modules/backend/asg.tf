@@ -72,8 +72,9 @@ resource "aws_autoscaling_group" "this" {
   health_check_grace_period = 180
 
   launch_template {
-    id      = aws_launch_template.this.id
-    version = "$Latest"
+    id = aws_launch_template.this.id
+    # A numeric version makes launch-template updates trigger the instance refresh.
+    version = tostring(aws_launch_template.this.latest_version)
   }
 
   instance_refresh {
