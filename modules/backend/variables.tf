@@ -53,15 +53,15 @@ variable "host_port" {
 }
 
 variable "health_check_path" {
-  description = "ALB health check path. backend has no actuator yet; '/' is used by default."
+  description = "Unauthenticated Spring Boot readiness endpoint checked by the ALB."
   type        = string
-  default     = "/"
+  default     = "/actuator/health/readiness"
 }
 
 variable "health_check_matcher" {
-  description = "HTTP codes considered healthy. Widen to include 401/403 if Spring Security rejects unauthenticated probes."
+  description = "Only a successful readiness response is considered healthy."
   type        = string
-  default     = "200-399"
+  default     = "200"
 }
 
 variable "cpu_target_tracking" {

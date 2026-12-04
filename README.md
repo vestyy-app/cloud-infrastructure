@@ -354,10 +354,11 @@ Instances boot with Docker, authenticate to ECR, pull
 `vestyy/backend:<backend_image_tag>`, and run it on port **80 → 8080**,
 logging to `/var/log/backend`.
 
-- **Health check:** path `/`, matcher `200-399`. backend has no Spring
-  Actuator yet; if Spring Security rejects unauthenticated probes, set
-  `backend_health_check_matcher = "200-403"` (untracked tfvars or `TF_VAR_*`), or add
-  Actuator and point `backend_health_check_path` at `/actuator/health`.
+- **Health check:** path `/actuator/health/readiness`, matcher `200`. Spring Boot
+  exposes health, liveness and readiness without authentication, with status only.
+  The readiness probe checks application availability without coupling instance
+  replacement to shared dependencies such as the database. Publish the backend
+  image with Actuator and promote its release tag with this ALB configuration.
 - **HTTPS:** production uses `api.vestyy.com` through CloudFront, with HTTPS to the ALB (see below).
 - **Secrets:** `backend_environment` is for non-secret values only (it is merged
   with `public_environment`). Runtime secrets are fetched from Secrets Manager at
