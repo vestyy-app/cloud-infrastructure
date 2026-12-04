@@ -134,15 +134,15 @@ variable "backend_vpc_cidr" {
 }
 
 variable "backend_health_check_path" {
-  description = "ALB health check path."
+  description = "Unauthenticated Spring Boot readiness endpoint checked by the ALB."
   type        = string
-  default     = "/"
+  default     = "/actuator/health/readiness"
 }
 
 variable "backend_health_check_matcher" {
-  description = "HTTP codes considered healthy. Widen to 200-403 if Spring Security rejects unauthenticated probes."
+  description = "Only a successful readiness response is considered healthy."
   type        = string
-  default     = "200-399"
+  default     = "200"
 }
 
 variable "backend_domain_name" {

@@ -11,8 +11,9 @@
 # backend_waf_rate_limit   = 2000 # requests per viewer IP per five minutes
 # Certificate ARNs are wired internally; no certificate inputs are needed.
 
-# Widen if Spring Security rejects unauthenticated health probes.
-# backend_health_check_matcher = "200-403"
+# Spring Boot readiness returns 200 without authentication when ready.
+# backend_health_check_path    = "/actuator/health/readiness"
+# backend_health_check_matcher = "200"
 
 # Non-secret container env (BUCKET_NAME and AWS_REGION are injected automatically).
 # backend_environment = {
