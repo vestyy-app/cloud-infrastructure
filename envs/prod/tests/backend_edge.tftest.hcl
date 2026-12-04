@@ -22,6 +22,13 @@ mock_provider "aws" {
 
 mock_provider "aws" {
   alias = "us_east_1"
+
+  mock_resource "aws_wafv2_web_acl" {
+    override_during = plan
+    defaults = {
+      arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/prod-backend-edge/12345678-1234-1234-1234-123456789012"
+    }
+  }
 }
 
 mock_provider "random" {}
@@ -88,6 +95,8 @@ run "managed_backend_https" {
   assert {
     condition = (
       aws_cloudfront_distribution.backend.aliases == toset(["api.vestyy.com"]) &&
+      aws_cloudfront_distribution.backend.enabled &&
+      aws_cloudfront_distribution.backend.is_ipv6_enabled &&
       one(aws_cloudfront_distribution.backend.origin).custom_origin_config[0].origin_protocol_policy == "https-only" &&
       aws_cloudfront_distribution.backend.default_cache_behavior[0].viewer_protocol_policy == "redirect-to-https" &&
       aws_cloudfront_distribution.backend.default_cache_behavior[0].allowed_methods == toset(["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]) &&
@@ -106,5 +115,85 @@ run "managed_backend_https" {
     )
     error_message = "Publish only the production API hostname for IPv4 and IPv6."
   }
+}
+
+run "backend_waf_protection" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_wafv2_web_acl.backend.scope == "CLOUDFRONT" &&
+      aws_cloudfront_distribution.backend.web_acl_id == aws_wafv2_web_acl.backend.arn &&
+      length(aws_wafv2_web_acl.backend.default_action[0].allow) == 1 &&
+      aws_wafv2_web_acl.backend.visibility_config[0].cloudwatch_metrics_enabled &&
+      !aws_wafv2_web_acl.backend.visibility_config[0].sampled_requests_enabled
+    )
+    error_message = "Public backend traffic must pass through a CloudFront WAF with metrics and no sampled payload retention."
+  }
+
+  assert {
+    condition = toset([
+      for rule in aws_wafv2_web_acl.backend.rule :
+      one(rule.statement[0].managed_rule_group_statement).name
+      if length(rule.statement[0].managed_rule_group_statement) > 0
+      ]) == toset([
+      "AWSManagedRulesCommonRuleSet",
+      "AWSManagedRulesKnownBadInputsRuleSet",
+      "AWSManagedRulesAmazonIpReputationList",
+      ]) && alltrue([
+      for rule in aws_wafv2_web_acl.backend.rule : length(rule.override_action[0].none) == 1
+      if length(rule.statement[0].managed_rule_group_statement) > 0
+    ])
+    error_message = "Enforce AWS common, known-bad-input and IP reputation rule groups."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_wafv2_web_acl.backend.rule : (
+        length(rule.statement[0].managed_rule_group_statement[0].rule_action_override) == 1 &&
+        one(rule.statement[0].managed_rule_group_statement[0].rule_action_override).name == "SizeRestrictions_BODY" &&
+        length(one(rule.statement[0].managed_rule_group_statement[0].rule_action_override).action_to_use[0].count) == 1
+      ) if rule.name == "AWSManagedRulesCommonRuleSet"
+    ])
+    error_message = "Allow legitimate payloads above 8 KiB while retaining other managed protections."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in aws_wafv2_web_acl.backend.rule : (
+        rule.statement[0].rate_based_statement[0].aggregate_key_type == "IP" &&
+        rule.statement[0].rate_based_statement[0].limit == 2000 &&
+        rule.statement[0].rate_based_statement[0].evaluation_window_sec == 300 &&
+        length(rule.action[0].block) == 1
+      ) if rule.name == "RateLimitPerIP"
+    ]) && length([for rule in aws_wafv2_web_acl.backend.rule : rule if rule.name == "RateLimitPerIP"]) == 1
+    error_message = "Block excessive traffic per viewer IP over a five-minute window."
+  }
+}
+
+run "backend_waf_custom_rate_limit" {
+  command = plan
+
+  variables {
+    backend_waf_rate_limit = 5000
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_wafv2_web_acl.backend.rule : rule.statement[0].rate_based_statement[0].limit
+      if rule.name == "RateLimitPerIP"
+    ]) == 5000
+    error_message = "Honor the configured backend rate limit."
+  }
+}
+
+run "backend_waf_invalid_rate_limit" {
+  command = plan
+
+  variables {
+    backend_waf_rate_limit = 0
+  }
+
+  expect_failures = [var.backend_waf_rate_limit]
 }
 

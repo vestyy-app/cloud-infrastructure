@@ -75,6 +75,7 @@ resource "aws_cloudfront_distribution" "backend" {
   comment         = "Production backend API"
   http_version    = "http2and3"
   price_class     = "PriceClass_100"
+  web_acl_id      = aws_wafv2_web_acl.backend.arn
 
   origin {
     domain_name = module.backend.alb_dns_name

@@ -355,7 +355,7 @@ logging to `/var/log/backend`.
 
 ### Production backend domain and CloudFront
 
-Production traffic follows `https://api.vestyy.com` → CloudFront → HTTPS ALB →
+Production traffic follows `https://api.vestyy.com` → CloudFront + AWS WAF → HTTPS ALB →
 backend ASG. Dev has no backend ALB/ASG or backend domain records.
 
 `envs/prod/backend_edge.tf` looks up the **existing public hosted zone** for
@@ -375,6 +375,7 @@ The configuration is controlled by these production variables:
 |---|---|
 | `backend_domain_name` | `api.vestyy.com` |
 | `backend_hosted_zone_name` | `vestyy.com`, an existing public zone |
+| `backend_waf_rate_limit` | 2,000 requests per viewer IP over five minutes |
 
 No certificate ARNs are supplied by users or CI. Terraform creates both
 certificates, waits for DNS validation, and wires their ARNs into the ALB and
@@ -398,8 +399,26 @@ header value is sensitive and stored in Terraform state; do not publish it or
 saved plans. This prevents another CloudFront distribution from bypassing ours.
 The ALB-to-instance hop remains HTTP inside the VPC, restricted by security groups.
 
+`envs/prod/backend_waf.tf` attaches a `CLOUDFRONT` WAFv2 web ACL in `us-east-1`
+directly to the backend distribution. It allows public requests by default and
+enforces AWS managed Common, Known Bad Inputs, and Amazon IP Reputation rules,
+plus an IP rate rule that blocks excessive requests. Rate limiting is approximate;
+clients sharing a NAT share the allowance. Adjust `backend_waf_rate_limit` for
+expected traffic before deployment.
+
+The Common rule set's `SizeRestrictions_BODY` rule counts instead of blocking so
+legitimate image uploads and API payloads above 8 KiB can pass. Other managed
+rules still enforce their actions; body inspection covers CloudFront's default
+first 16 KiB, not an entire large upload. See the
+[AWS managed rule reference](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html).
+CloudWatch WAF counters are enabled; sampled requests are disabled to avoid
+retaining API credentials or payloads. Full WAF request logging is not configured.
+Review managed-rule false positives against normal authenticated requests,
+profile uploads, and CORS before rollout. WAF adds usage charges. The ACL ARN is
+exported as `backend_waf_web_acl_arn`.
+
 The deployment identity needs permissions for Route 53 records/zone lookup,
-ACM in both regions, CloudFront, and the existing ALB/security-group operations.
+ACM in both regions, CloudFront, WAFv2 in `us-east-1`, and the existing ALB/security-group operations.
 Certificate validation and CloudFront deployment can take several minutes.
 Changing ALB ingress can briefly interrupt direct clients during migration;
 switch application configuration to `backend_url` and review the full prod plan.
