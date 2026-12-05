@@ -554,9 +554,24 @@ alarms are usage-billed; alarms can be a meaningful part of a small dev bill.
 Terraform exposes `realtime_api_id`, `realtime_api_arn`,
 `realtime_http_endpoint`, `realtime_websocket_endpoint`,
 `realtime_namespace_arns`, and `realtime_backend_environment` in both environments.
+Custom domains serve both transports: `appsync.vestyy.com` for prod and
+`dev.appsync.vestyy.com` for dev. The realtime module manages a DNS-validated
+ACM certificate in `us-east-1`, the AppSync domain/API association, and a CNAME
+in the existing `vestyy.com` public zone. Endpoint outputs and backend environment
+variables use these domains.
+
 The HTTP endpoint includes `/event`; the WebSocket endpoint includes
 `/event/realtime`. The frontend must use the AppSync Events protocol/client,
 including its authentication handshake, rather than a generic chat protocol.
+
+After applying each environment, configure the frontend build with the matching
+`realtime_http_endpoint` as `NEXT_PUBLIC_APPSYNC_EVENTS_HTTP_ENDPOINT` and
+`realtime_websocket_endpoint` as `NEXT_PUBLIC_APPSYNC_EVENTS_WEBSOCKET_ENDPOINT`,
+then redeploy. These public Next.js variables are embedded at build time.
+For prod, use `https://appsync.vestyy.com/event` and
+`wss://appsync.vestyy.com/event/realtime`; for dev, use
+`https://dev.appsync.vestyy.com/event` and
+`wss://dev.appsync.vestyy.com/event/realtime`.
 
 Prod's backend launch template receives `APPSYNC_EVENTS_HTTP_ENDPOINT` and
 `APPSYNC_EVENTS_REGION` as non-secret environment variables. Dev still has no

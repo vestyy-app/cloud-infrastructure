@@ -8,7 +8,12 @@ mock_provider "aws" {
   mock_data "aws_partition" {
     defaults = { partition = "aws" }
   }
+  mock_resource "aws_appsync_domain_name" {
+    override_during = plan
+    defaults        = { appsync_domain_name = "test.cloudfront.net" }
+  }
   mock_resource "aws_appsync_api" {
+    override_during = plan
     defaults = {
       api_id  = "test-api"
       api_arn = "arn:aws:appsync:ca-central-1:123456789012:apis/test-api"
@@ -20,7 +25,27 @@ mock_provider "aws" {
   }
 }
 
+mock_provider "aws" {
+  alias = "us_east_1"
+
+  mock_resource "aws_acm_certificate" {
+    override_during = plan
+    defaults = {
+      region = "us-east-1"
+      arn    = "arn:aws:acm:us-east-1:123456789012:certificate/test"
+      domain_validation_options = [{
+        domain_name           = "appsync.example.com"
+        resource_record_name  = "_validation.appsync.example.com"
+        resource_record_type  = "CNAME"
+        resource_record_value = "_validation.acm-validations.aws"
+      }]
+    }
+  }
+}
+
 variables {
+  domain_name          = "appsync.example.com"
+  hosted_zone_id       = "Z123456789"
   name                 = "test-realtime"
   cognito_user_pool_id = "ca-central-1_test"
   cognito_client_id    = "testclient123"
@@ -55,5 +80,34 @@ run "private_realtime_configuration" {
       aws_cloudwatch_log_group.this.retention_in_days == 7
     )
     error_message = "Restrict the app client and retain only seven days of error logs."
+  }
+}
+
+run "custom_domain_configuration" {
+  command = plan
+
+  assert {
+    condition = (
+      aws_acm_certificate.events.domain_name == "appsync.example.com" &&
+      aws_acm_certificate.events.validation_method == "DNS" &&
+      aws_acm_certificate.events.region == "us-east-1" &&
+      aws_appsync_domain_name.events.domain_name == "appsync.example.com" &&
+      aws_appsync_domain_name_api_association.events.api_id == aws_appsync_api.this.api_id &&
+      aws_appsync_domain_name_api_association.events.domain_name == aws_appsync_domain_name.events.domain_name
+    )
+    error_message = "The custom domain must have a DNS-validated us-east-1 certificate and associate with the Events API."
+  }
+
+  assert {
+    condition = (
+      aws_route53_record.events.zone_id == "Z123456789" &&
+      aws_route53_record.events.name == "appsync.example.com" &&
+      aws_route53_record.events.type == "CNAME" &&
+      aws_route53_record.events.records == toset([aws_appsync_domain_name.events.appsync_domain_name]) &&
+      output.http_endpoint == "https://appsync.example.com/event" &&
+      output.websocket_endpoint == "wss://appsync.example.com/event/realtime" &&
+      output.backend_environment.APPSYNC_EVENTS_HTTP_ENDPOINT == output.http_endpoint
+    )
+    error_message = "DNS, frontend endpoint outputs, and backend publishing must all use the custom domain."
   }
 }

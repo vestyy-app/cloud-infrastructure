@@ -1,8 +1,9 @@
 terraform {
   required_providers {
     aws = {
-      source  = "hashicorp/aws"
-      version = ">= 6.12.0, < 7.0.0"
+      source                = "hashicorp/aws"
+      configuration_aliases = [aws.us_east_1]
+      version               = ">= 6.12.0, < 7.0.0"
     }
   }
 }
