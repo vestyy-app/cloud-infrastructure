@@ -3,7 +3,6 @@
 # Shared logic lives in yola-org/shared-workflows:
 #   - reusable-terraform-plan.yml  -> plan + saved plan artifact
 #   - reusable-terraform-apply.yml -> apply, gated by a GitHub environment
-#   - reusable-version.yml         -> dev-/prod- version streams
 #
 # Cloud credentials are only requested by the plan/apply jobs, never by
 # validation or pull-request runs.
@@ -17,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # push release tags
+  contents: read # checkout repository
   id-token: write # AWS OIDC
 
 env:
@@ -103,38 +102,6 @@ jobs:
       aws-region: ${{ vars.AWS_REGION || 'ca-central-1' }}
     secrets: inherit
 
-  version-dev:
-    name: Calculate dev version
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-    needs: apply-dev
-    uses: yola-org/shared-workflows/.github/workflows/reusable-version.yml@main
-    with:
-      prefix: dev-
-      tag: false
-      commit-message: ${{ github.event.head_commit.message }}
-    secrets: inherit
-
-  tag-dev:
-    name: Tag dev release
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
-    needs: [apply-dev, version-dev]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: release-dev
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-      - name: Create and push tag
-        uses: yola-org/shared-workflows/.github/actions/version-tag@main
-        with:
-          version: ${{ needs.version-dev.outputs.version }}
-          git-tag: ${{ needs.version-dev.outputs.git_tag }}
-          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-
   plan-prod:
     name: Plan prod
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/prod' }}
@@ -164,34 +131,3 @@ jobs:
       environment: prod
       aws-region: ${{ vars.AWS_REGION || 'ca-central-1' }}
     secrets: inherit
-
-  version-prod:
-    name: Calculate prod version
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/prod' }}
-    uses: yola-org/shared-workflows/.github/workflows/reusable-version.yml@main
-    with:
-      prefix: prod-
-      tag: false
-      commit-message: ${{ github.event.head_commit.message }}
-    secrets: inherit
-
-  tag-prod:
-    name: Tag prod release
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/prod' }}
-    needs: [apply-prod, version-prod]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: release-prod
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-      - name: Create and push tag
-        uses: yola-org/shared-workflows/.github/actions/version-tag@main
-        with:
-          version: ${{ needs.version-prod.outputs.version }}
-          git-tag: ${{ needs.version-prod.outputs.git_tag }}
-          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
