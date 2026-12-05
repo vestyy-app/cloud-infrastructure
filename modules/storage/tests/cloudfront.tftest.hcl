@@ -36,11 +36,20 @@ run "prod_private_origin" {
     condition = (
       length(jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement[0].Resource) == 6 &&
       length(jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement[1].Resource) == 3 &&
-      alltrue(flatten([for statement in jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement :
+      alltrue(flatten([for statement in slice(jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement, 0, 2) :
         [for path in statement.Resource : !endswith(path, "/*") && !strcontains(path, "/static/")]
       ]))
     )
     error_message = "Retain the existing image allowlist without exposing other bucket contents."
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement) == 3 &&
+      jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement[2].Sid == "ReadPublicStaticAssets" &&
+      jsondecode(aws_s3_bucket_policy.public_listing_images.policy).Statement[2].Resource == ["arn:aws:s3:::test-assets/static/*"]
+    )
+    error_message = "Allow static assets through the distribution without granting access to other prefixes."
   }
 
 }

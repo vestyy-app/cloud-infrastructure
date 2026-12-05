@@ -482,8 +482,9 @@ is not an application origin.
 
 CloudFront signs S3 requests with Origin Access Control (OAC). Each assets
 bucket blocks all public access and grants only this distribution `GetObject`
-for the existing listing rendition and profile-image patterns. Other objects,
-including unrelated `users/` files and `static/`, are not exposed. Authenticated
+for the existing listing rendition and profile-image patterns and all objects under
+`static/` (including the email logo at `https://static.vestyy.com/static/logo.png`).
+Other objects, including unrelated `users/` files, are not exposed. Authenticated
 backend/Lambda S3 access and presigned S3 uploads continue to use the bucket.
 CloudFront accepts GET/HEAD only and redirects HTTP to HTTPS.
 
