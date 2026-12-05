@@ -40,13 +40,14 @@ resource "aws_launch_template" "this" {
   }
 
   user_data = base64encode(templatefile("${path.module}/templates/backend-user-data.sh.tpl", {
-    aws_region   = data.aws_region.current.region
-    ecr_url      = var.ecr_repository_url
-    image_tag    = var.image_tag
-    host_port    = var.host_port
-    app_port     = var.app_port
-    env_exports  = local.env_exports
-    secret_names = var.secret_names
+    aws_region              = data.aws_region.current.region
+    ecr_url                 = var.ecr_repository_url
+    image_tag               = var.image_tag
+    host_port               = var.host_port
+    app_port                = var.app_port
+    env_exports             = local.env_exports
+    secret_names            = var.secret_names
+    cloudwatch_agent_config = local.cloudwatch_agent_config
   }))
 
   tag_specifications {

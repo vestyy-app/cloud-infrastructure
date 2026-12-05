@@ -18,6 +18,11 @@ output "asg_name" {
   value       = aws_autoscaling_group.this.name
 }
 
+output "log_group_name" {
+  description = "CloudWatch log group for backend application and instance startup logs."
+  value       = aws_cloudwatch_log_group.backend.name
+}
+
 output "vpc_id" {
   description = "ID of the VPC."
   value       = aws_vpc.this.id

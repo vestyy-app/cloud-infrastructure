@@ -10,6 +10,16 @@ systemctl enable --now docker
 mkdir -p /var/log/backend
 chmod 777 /var/log/backend
 
+# Start log forwarding before secret retrieval and container startup so bootstrap
+# failures are visible too. The quoted heredoc preserves the generated JSON.
+cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CLOUDWATCH_CONFIG'
+${cloudwatch_agent_config}
+CLOUDWATCH_CONFIG
+systemctl enable amazon-cloudwatch-agent
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
 # Fetch the allowlisted secrets from Secrets Manager using the instance profile.
 # Only secret names and their target environment-variable names are baked into
 # the launch template; values are written to a root-only env file so they never

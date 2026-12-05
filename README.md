@@ -354,6 +354,14 @@ Instances boot with Docker, authenticate to ECR, pull
 `vestyy/backend:<backend_image_tag>`, and run it on port **80 → 8080**,
 logging to `/var/log/backend`.
 
+- **CloudWatch logs:** the CloudWatch agent forwards `/var/log/backend/app.log`
+  and `/var/log/cloud-init-output.log` to `/aws/ec2/backend`, retained for seven
+  days. Streams are named `<instance-id>/app` and `<instance-id>/cloud-init`;
+  application stack traces are grouped with their timestamped log entry. The
+  agent starts before secret retrieval and container startup and is enabled on
+  reboot. Applying this launch-template change triggers the ASG's rolling
+  instance refresh. Dev has no ASG, so this takes effect when promoted and
+  applied to prod.
 - **Health check:** path `/actuator/health/readiness`, matcher `200`. Spring Boot
   exposes health, liveness and readiness without authentication, with status only.
   The readiness probe checks application availability without coupling instance
