@@ -118,6 +118,14 @@ module "backend" {
 module "realtime" {
   source = "../../modules/realtime"
 
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  domain_name    = "appsync.vestyy.com"
+  hosted_zone_id = data.aws_route53_zone.backend.zone_id
+
   name                 = "prod-realtime"
   cognito_user_pool_id = module.cognito.user_pool_id
   cognito_client_id    = module.cognito.client_id

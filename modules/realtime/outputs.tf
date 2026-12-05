@@ -9,13 +9,15 @@ output "api_arn" {
 }
 
 output "http_endpoint" {
+  depends_on  = [aws_route53_record.events]
   description = "IAM-signed HTTP publishing endpoint, including /event."
-  value       = "https://${aws_appsync_api.this.dns["HTTP"]}/event"
+  value       = "https://${var.domain_name}/event"
 }
 
 output "websocket_endpoint" {
+  depends_on  = [aws_route53_record.events]
   description = "Cognito-authenticated WebSocket endpoint, including /event/realtime."
-  value       = "wss://${aws_appsync_api.this.dns["REALTIME"]}/event/realtime"
+  value       = "wss://${var.domain_name}/event/realtime"
 }
 
 output "namespace_arns" {
@@ -24,9 +26,10 @@ output "namespace_arns" {
 }
 
 output "backend_environment" {
+  depends_on  = [aws_route53_record.events]
   description = "Non-secret publishing configuration for the backend."
   value = {
-    APPSYNC_EVENTS_HTTP_ENDPOINT = "https://${aws_appsync_api.this.dns["HTTP"]}/event"
+    APPSYNC_EVENTS_HTTP_ENDPOINT = "https://${var.domain_name}/event"
     APPSYNC_EVENTS_REGION        = data.aws_region.current.region
   }
 }

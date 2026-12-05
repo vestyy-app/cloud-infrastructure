@@ -24,3 +24,13 @@ variable "alarm_actions" {
   type        = list(string)
   default     = []
 }
+
+variable "domain_name" {
+  description = "Custom domain shared by the HTTP and WebSocket endpoints."
+  type        = string
+}
+
+variable "hosted_zone_id" {
+  description = "Existing public Route 53 zone for the custom domain and certificate validation."
+  type        = string
+}
