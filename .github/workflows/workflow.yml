@@ -1,6 +1,6 @@
 # Terraform pipeline.
 #
-# Shared logic lives in yola-org/shared-workflows:
+# Shared logic lives in vestyy-app/shared-workflows:
 #   - reusable-terraform-plan.yml  -> plan + saved plan artifact
 #   - reusable-terraform-apply.yml -> apply, gated by a GitHub environment
 #
@@ -78,7 +78,7 @@ jobs:
     concurrency:
       group: terraform-dev
       cancel-in-progress: false
-    uses: yola-org/shared-workflows/.github/workflows/reusable-terraform-plan.yml@main
+    uses: vestyy-app/shared-workflows/.github/workflows/reusable-terraform-plan.yml@main
     with:
       working-directory: envs/dev
       artifact-name: tfplan-dev
@@ -94,7 +94,7 @@ jobs:
     concurrency:
       group: terraform-dev
       cancel-in-progress: false
-    uses: yola-org/shared-workflows/.github/workflows/reusable-terraform-apply.yml@main
+    uses: vestyy-app/shared-workflows/.github/workflows/reusable-terraform-apply.yml@main
     with:
       working-directory: envs/dev
       artifact-name: tfplan-dev
@@ -109,7 +109,7 @@ jobs:
     concurrency:
       group: terraform-prod
       cancel-in-progress: false
-    uses: yola-org/shared-workflows/.github/workflows/reusable-terraform-plan.yml@main
+    uses: vestyy-app/shared-workflows/.github/workflows/reusable-terraform-plan.yml@main
     with:
       working-directory: envs/prod
       artifact-name: tfplan-prod
@@ -124,7 +124,7 @@ jobs:
     concurrency:
       group: terraform-prod
       cancel-in-progress: false
-    uses: yola-org/shared-workflows/.github/workflows/reusable-terraform-apply.yml@main
+    uses: vestyy-app/shared-workflows/.github/workflows/reusable-terraform-apply.yml@main
     with:
       working-directory: envs/prod
       artifact-name: tfplan-prod
