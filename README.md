@@ -432,8 +432,13 @@ clients sharing a NAT share the allowance. Adjust `backend_waf_rate_limit` for
 expected traffic before deployment.
 
 The Common rule set's `SizeRestrictions_BODY` rule counts instead of blocking so
-legitimate image uploads and API payloads above 8 KiB can pass. Other managed
-rules still enforce their actions; body inspection covers CloudFront's default
+legitimate image uploads and API payloads above 8 KiB can pass. `GenericLFI_BODY`
+also counts, then a label-based rule at priority 11 reapplies its block except
+for multipart `POST`/`PUT` requests to `/api/listings/{UUID}/assets`. Binary image
+bytes can match traversal patterns; the backend still enforces authentication,
+listing ownership, allowed image types, and size limits. This is not an early
+Allow rule: all other managed protections and the IP rate limit still apply.
+Body inspection covers CloudFront's default
 first 16 KiB, not an entire large upload. See the
 [AWS managed rule reference](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html).
 CloudWatch WAF counters are enabled; sampled requests are disabled to avoid
