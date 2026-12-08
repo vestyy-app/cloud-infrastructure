@@ -150,12 +150,52 @@ run "backend_waf_protection" {
   assert {
     condition = one([
       for rule in aws_wafv2_web_acl.backend.rule : (
-        length(rule.statement[0].managed_rule_group_statement[0].rule_action_override) == 1 &&
-        one(rule.statement[0].managed_rule_group_statement[0].rule_action_override).name == "SizeRestrictions_BODY" &&
-        length(one(rule.statement[0].managed_rule_group_statement[0].rule_action_override).action_to_use[0].count) == 1
+        toset([for override in rule.statement[0].managed_rule_group_statement[0].rule_action_override : override.name]) == toset(["SizeRestrictions_BODY", "GenericLFI_BODY"]) &&
+        alltrue([for override in rule.statement[0].managed_rule_group_statement[0].rule_action_override : length(override.action_to_use[0].count) == 1])
       ) if rule.name == "AWSManagedRulesCommonRuleSet"
     ])
     error_message = "Allow legitimate payloads above 8 KiB while retaining other managed protections."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_wafv2_web_acl.backend.rule : (
+        rule.priority == 11 && length(rule.action[0].block) == 1 &&
+        !rule.visibility_config[0].sampled_requests_enabled &&
+        length(rule.statement[0].and_statement[0].statement) == 2 &&
+        one(flatten([for s in rule.statement[0].and_statement[0].statement : s.label_match_statement])).key == "awswaf:managed:aws:core-rule-set:GenericLFI_Body" &&
+        one(flatten([for s in rule.statement[0].and_statement[0].statement : s.label_match_statement])).scope == "LABEL" &&
+        length(one(flatten([for s in rule.statement[0].and_statement[0].statement : s.not_statement])).statement[0].and_statement[0].statement) == 3 &&
+        toset([for s in one(flatten([for s in rule.statement[0].and_statement[0].statement : s.not_statement])).statement[0].and_statement[0].statement : s.regex_match_statement[0].regex_string]) == toset([
+          local.backend_listing_upload_path, local.backend_listing_upload_method, local.backend_listing_upload_content_type
+        ]) &&
+        alltrue([for s in one(flatten([for s in rule.statement[0].and_statement[0].statement : s.not_statement])).statement[0].and_statement[0].statement : (
+          s.regex_match_statement[0].regex_string == local.backend_listing_upload_path ? length(s.regex_match_statement[0].field_to_match[0].uri_path) == 1 && one(s.regex_match_statement[0].text_transformation).type == "NONE" :
+          s.regex_match_statement[0].regex_string == local.backend_listing_upload_method ? length(s.regex_match_statement[0].field_to_match[0].method) == 1 && one(s.regex_match_statement[0].text_transformation).type == "NONE" :
+          one(s.regex_match_statement[0].field_to_match[0].single_header).name == "content-type" && one(s.regex_match_statement[0].text_transformation).type == "LOWERCASE"
+        )])
+      ) if rule.name == "GenericLFIBodyExceptListingImages"
+    ])
+    error_message = "Reapply LFI body blocking after the common rules; exempt only multipart POST/PUT listing image routes, with all other managed rules enforced."
+  }
+
+  assert {
+    condition = alltrue([for example in [
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets", method = "POST", content_type = "multipart/form-data; boundary=test", exempt = true },
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets", method = "PUT", content_type = "Multipart/Form-Data; boundary=test", exempt = true },
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets", method = "GET", content_type = "multipart/form-data; boundary=test", exempt = false },
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets", method = "POST", content_type = "application/json", exempt = false },
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets", method = "POST", content_type = "multipart/form-data-evil; boundary=test", exempt = false },
+      { path = "/api/listings", method = "POST", content_type = "multipart/form-data; boundary=test", exempt = false },
+      { path = "/api/listings/not-a-uuid/assets", method = "POST", content_type = "multipart/form-data; boundary=test", exempt = false },
+      { path = "/api/listings/b7a94e25-e917-4a3f-b9d5-e8e276ffbaec/assets/extra", method = "POST", content_type = "multipart/form-data; boundary=test", exempt = false },
+      { path = "/api/auth/login", method = "POST", content_type = "multipart/form-data; boundary=test", exempt = false },
+      ] : (
+      length(regexall(local.backend_listing_upload_path, example.path)) > 0 &&
+      length(regexall(local.backend_listing_upload_method, example.method)) > 0 &&
+      length(regexall(local.backend_listing_upload_content_type, lower(example.content_type))) > 0
+    ) == example.exempt])
+    error_message = "The LFI exception must match listing image uploads without exempting JSON, other routes, methods, or malformed paths."
   }
 
   assert {
