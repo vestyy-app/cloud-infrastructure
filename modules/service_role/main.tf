@@ -95,10 +95,10 @@ resource "aws_iam_role_policy" "this" {
       ] : [],
       var.cognito_user_pool_arn != "" ? [
         {
-          # /api/auth/login uses Cognito ADMIN_NO_SRP_AUTH.
+          # Backend authentication and self-service account management, scoped to this pool.
           Sid      = "AdminInitiateAuth"
           Effect   = "Allow"
-          Action   = ["cognito-idp:AdminInitiateAuth", "cognito-idp:AdminConfirmSignUp", "cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminUserGlobalSignOut"]
+          Action   = ["cognito-idp:AdminInitiateAuth", "cognito-idp:AdminConfirmSignUp", "cognito-idp:AdminGetUser", "cognito-idp:AdminUpdateUserAttributes", "cognito-idp:AdminSetUserPassword", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"]
           Resource = var.cognito_user_pool_arn
         },
       ] : [],
