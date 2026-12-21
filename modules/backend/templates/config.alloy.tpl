@@ -2,6 +2,31 @@ discovery.relabel "integrations_node_exporter" {
   targets = prometheus.exporter.unix.integrations_node_exporter.targets
 
   rule {
+    target_label = "env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
+    target_label = "asserts_env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
+    target_label = "asserts_site"
+    replacement  = sys.env("VESTYY_REGION")
+  }
+  rule {
+    target_label = "os_name"
+    replacement  = sys.env("VESTYY_OS_NAME")
+  }
+  rule {
+    target_label = "instance_id"
+    replacement  = sys.env("VESTYY_INSTANCE_ID")
+  }
+  rule {
+    target_label = "launch_date"
+    replacement  = sys.env("VESTYY_LAUNCH_DATE")
+  }
+
+  rule {
     target_label = "instance"
     replacement  = constants.hostname
   }
@@ -98,6 +123,10 @@ otelcol.exporter.prometheus "integrations_node_exporter" {
 loki.relabel "integrations_node_exporter" {
   forward_to = [loki.write.grafana_cloud_loki.receiver]
   rule {
+    target_label = "env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
     target_label = "log_type"
     replacement  = "system"
   }
@@ -161,6 +190,7 @@ loki.source.file "backend" {
     job      = "vestyy/backend",
     service  = "backend",
     log_type = "application",
+    env      = sys.env("VESTYY_ENV"),
     instance = constants.hostname,
   }]
   forward_to = [loki.process.backend.receiver]
@@ -193,6 +223,7 @@ loki.source.file "bootstrap" {
     job      = "vestyy/bootstrap",
     service  = "backend",
     log_type = "bootstrap",
+    env      = sys.env("VESTYY_ENV"),
     instance = constants.hostname,
   }]
   forward_to = [loki.write.grafana_cloud_loki.receiver]

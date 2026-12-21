@@ -101,3 +101,13 @@ process and fake Loki endpoint failed to deliver a file created after readiness.
 With discovery enabled, that same real-binary test passed. Set `ALLOY_BINARY` to
 run `scripts/tests/test_alloy_file_discovery.py`; no production credentials or
 Grafana endpoints are used. The live instance was reloaded with this fix.
+
+## Host metadata labels
+
+Host metrics include `env="prod"`, the OS pretty name as `os_name`, EC2
+`instance_id` and the launch timestamp as `launch_date`. IMDSv2 supplies the
+identity document's `pendingTime`; no EC2 Describe API permission is added.
+`asserts_env` and `asserts_site` identify the environment/region for knowledge
+graph mapping. App, bootstrap and journal streams also receive the `env` label.
+These labels are available for queries/tables; adding arbitrary columns to
+Grafana's built-in Host Monitoring UI is a separate dashboard configuration.

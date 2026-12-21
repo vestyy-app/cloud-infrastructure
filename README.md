@@ -397,7 +397,13 @@ to `/opt/grafana-alloy/alloy.log`. Grafana's generated base provides the
 `metrics_service` and `grafana_cloud_loki` destinations referenced by the snippet.
 
 This configuration collects Linux host metrics and system journal logs using
-hostname instance labels and detected host IDs. Journal logs carry
+hostname instance labels and detected host IDs. Host metrics also carry `env`,
+`os_name`, `launch_date` and `instance_id`. The bootstrap reads the OS pretty name
+from `/etc/os-release` and EC2 launch time (`pendingTime`) from the IMDSv2 identity
+document, without additional IAM permissions. Production sets `env="prod"`.
+`asserts_env` and `asserts_site` provide environment/region identity for the
+knowledge graph. OS boot time remains the separate `node_boot_time_seconds`
+metric; `launch_date` is the EC2 launch timestamp. Log streams also carry `env`. Journal logs carry
 `log_type="system"`. It also tails `/var/log/backend/app.log` with
 `log_type="application"`, `service="backend"` and `job="vestyy/backend"` labels.
 Java stack traces are grouped with their timestamped entry, and the application

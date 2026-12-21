@@ -31,6 +31,7 @@ run "collect_local_host_and_logs_with_separate_credentials" {
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
       fleet_url   = "https://fleet.example.com"
       fleet_id    = "13579"
+      environment = "prod"
     }
   }
 
@@ -89,6 +90,7 @@ run "reject_insecure_ingestion" {
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
       fleet_url   = "https://fleet.example.com"
       fleet_id    = "13579"
+      environment = "prod"
     }
   }
 
