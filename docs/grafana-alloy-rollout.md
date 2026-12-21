@@ -11,8 +11,14 @@ README's Grafana Cloud Alloy section for the exact public connection values.
   then start `./alloy-linux-amd64 run ./config.alloy` with the supplied token and
   collector-ID environment variables. Only detachment/log redirection is added.
 - Remove custom Alloy service units, setup/token scripts, RPM repository setup,
-  local token files, service-user/ACL setup and custom file/label pipelines.
-- Keep the original Docker/backend and CloudWatch configuration.
+  local token files and service-user/ACL setup.
+- Keep Docker/backend configuration. Add the backend app file source to Alloy
+  and label journal logs `log_type="system"`, app logs `log_type="application"`
+  with `service="backend"`. Preserve multiline stack traces and app timestamps.
+- Bootstrap file logs also go to Alloy with `log_type="bootstrap"`. Start Alloy
+  before app secret retrieval/container startup. With Alloy enabled, no
+  CloudWatch agent is installed or started. Preserve historical CloudWatch logs;
+  no log-group deletion or retention change.
 
 The EC2 secret-read policy remains necessary. Terraform never reads the token
 value. The token must have the generated `set:alloy-data-write` permissions for
@@ -52,3 +58,33 @@ Verification should cover Terraform formatting/validation and mock tests, the
 local fake-token installer/run test, and Alloy validation of the official base
 config plus the supplied snippet. Live verification must separately check the
 binary process, local readiness, Fleet registration, metrics and journal logs.
+
+## Separating logs in Grafana
+
+Use the Loki data source in Explore:
+
+```logql
+{log_type="application", service="backend"}
+```
+
+```logql
+{log_type="system"}
+```
+
+```logql
+{log_type="bootstrap"}
+```
+
+Add an `instance` hostname filter to any query. New labels apply to newly
+collected streams; existing Grafana log history is not relabeled. Stop live CloudWatch forwarding only after confirming Alloy reads both the
+application and bootstrap files and Loki accepts writes.
+
+## All ASG logs moved to Grafana — 2026-12-21
+
+On the current instance `i-00213739b3ac63b8d`, Alloy was reloaded with application,
+system and bootstrap labels. Before disabling CloudWatch, sender-side checks
+confirmed 167 application lines and 245 bootstrap lines read, successful HTTP 204
+Loki responses and healthy Alloy components. The CloudWatch agent was then
+stopped and disabled; the backend container remained running. Existing CloudWatch
+history was preserved. This live configuration update does not change the ASG
+launch template; the source update must complete its normal production rollout.

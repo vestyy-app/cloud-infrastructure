@@ -363,7 +363,8 @@ There is no custom Alloy systemd service, RPM installation, service user, token
 file, ACL setup or metadata script. The official installer selects its own binary
 release and verifies its binary and configuration checksums.
 
-The bootstrap runs after the backend container starts, in `/opt/grafana-alloy`.
+The bootstrap runs before app secret retrieval and container startup, in
+`/opt/grafana-alloy`, so it can collect the remaining startup output.
 It retrieves the plaintext SecretString from **`PROD/GRAFANA_ALLOY_TOKEN`** using
 the EC2 role and exports it as `GCLOUD_RW_API_KEY`. Terraform reads only secret
 metadata and grants read access to the exact secret ARN (plus scoped KMS decrypt
@@ -388,16 +389,30 @@ The supplied connection values are configured directly:
 
 Fleet remote configuration is enabled. The installer is invoked with its
 `RUN_ALLOY=0` option so it generates the base config without blocking startup.
-The exact user-supplied Linux Server integration snippet is appended, then the
+The supplied Linux Server integration, log-type labels and file-log sources are
+appended, then the
 supplied binary command runs with `GCLOUD_FM_COLLECTOR_ID=$(hostname -s)`. `nohup`
 and output redirection detach that command so cloud-init can finish; output goes
 to `/opt/grafana-alloy/alloy.log`. Grafana's generated base provides the
 `metrics_service` and `grafana_cloud_loki` destinations referenced by the snippet.
 
 This configuration collects Linux host metrics and system journal logs using
-hostname instance labels and detected host IDs. It adds no custom file-log
-collectors or external labels. The original CloudWatch agent continues forwarding
-backend and bootstrap files. The binary is run by root from cloud-init; no new
+hostname instance labels and detected host IDs. Journal logs carry
+`log_type="system"`. It also tails `/var/log/backend/app.log` with
+`log_type="application"`, `service="backend"` and `job="vestyy/backend"` labels.
+Java stack traces are grouped with their timestamped entry, and the application
+timestamp is preserved when it matches RFC3339. File collection follows rotation and stores read positions in Alloy's local state.
+Bootstrap output from `/var/log/cloud-init-output.log` carries
+`log_type="bootstrap"` and `job="vestyy/bootstrap"`.
+
+When Alloy is enabled, all three streams go to Grafana and the CloudWatch agent
+is not installed or started. Consumers without Alloy keep the original CloudWatch app
+and bootstrap forwarding. Historical CloudWatch logs retain their existing
+seven-day retention. In Grafana Explore select the Loki data source and use
+`{log_type="application", service="backend"}` for app logs or
+`{log_type="system"}` for host journal logs, or `{log_type="bootstrap"}` for startup
+output. Add `instance="<hostname>"` to inspect
+one server. The binary is run by root from cloud-init; no new
 service user or journal permissions are necessary. Outbound HTTPS is needed for
 Grafana Cloud, the onboarding script and GitHub binary downloads. No ingress rule
 or public Alloy UI is added. Avoid assigning the same host-collection pipeline
@@ -431,14 +446,13 @@ Explore after rollout. Install the Linux integration dashboards in Grafana separ
 
 ### Backend runtime
 
-- **CloudWatch logs:** the CloudWatch agent forwards `/var/log/backend/app.log`
-  and `/var/log/cloud-init-output.log` to `/aws/ec2/backend`, retained for seven
-  days. Streams are named `<instance-id>/app` and `<instance-id>/cloud-init`;
-  application stack traces are grouped with their timestamped log entry. The
-  agent starts before secret retrieval and container startup and is enabled on
-  reboot. Applying this launch-template change triggers the ASG's rolling
-  instance refresh. Dev has no ASG, so this takes effect when promoted and
-  applied to prod.
+- **Logs:** Alloy sends application, system journal and bootstrap logs to Grafana
+  Cloud, separated by `log_type="application"`, `log_type="system"` and
+  `log_type="bootstrap"`. Alloy starts before app secret retrieval and container
+  startup. CloudWatch forwarding is disabled for Alloy-enabled instances; its
+  historical log group retains its existing seven-day retention. Backend module
+  consumers without Alloy keep their original CloudWatch forwarding. Changes to
+  the launch template trigger the ASG's existing rolling refresh.
 - **Health check:** path `/actuator/health/readiness`, matcher `200`. Spring Boot
   exposes health, liveness and readiness without authentication, with status only.
   The readiness probe checks application availability without coupling instance

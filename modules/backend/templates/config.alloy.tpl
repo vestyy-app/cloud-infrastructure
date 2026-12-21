@@ -98,6 +98,10 @@ otelcol.exporter.prometheus "integrations_node_exporter" {
 loki.relabel "integrations_node_exporter" {
   forward_to = [loki.write.grafana_cloud_loki.receiver]
   rule {
+    target_label = "log_type"
+    replacement  = "system"
+  }
+  rule {
     target_label = "job"
     replacement  = "integrations/node_exporter"
   }
@@ -145,4 +149,43 @@ declare "journal_module" {
   loki.process "default" {
       forward_to    = argument.forward_to.value
   }
+}
+
+loki.source.file "backend" {
+  targets = [{
+    __path__ = "/var/log/backend/app.log",
+    job      = "vestyy/backend",
+    service  = "backend",
+    log_type = "application",
+    instance = constants.hostname,
+  }]
+  forward_to = [loki.process.backend.receiver]
+}
+
+loki.process "backend" {
+  stage.multiline {
+    firstline     = "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    max_wait_time = "3s"
+    max_lines     = 256
+  }
+  stage.regex {
+    expression = "^(?P<timestamp>\\S+)"
+  }
+  stage.timestamp {
+    source            = "timestamp"
+    format            = "RFC3339Nano"
+    action_on_failure = "skip"
+  }
+  forward_to = [loki.write.grafana_cloud_loki.receiver]
+}
+
+loki.source.file "bootstrap" {
+  targets = [{
+    __path__ = "/var/log/cloud-init-output.log",
+    job      = "vestyy/bootstrap",
+    service  = "backend",
+    log_type = "bootstrap",
+    instance = constants.hostname,
+  }]
+  forward_to = [loki.write.grafana_cloud_loki.receiver]
 }

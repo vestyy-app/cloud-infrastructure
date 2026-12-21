@@ -50,6 +50,7 @@ resource "aws_launch_template" "this" {
     cloudwatch_agent_config = local.cloudwatch_agent_config
     alloy_bootstrap         = local.alloy_bootstrap
     otlp_enabled            = local.otlp_enabled
+    grafana_enabled         = var.grafana_cloud != null
   }))
 
   tag_specifications {

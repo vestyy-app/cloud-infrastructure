@@ -60,11 +60,19 @@ run "collect_local_host_and_logs_with_separate_credentials" {
       strcontains(local.alloy_config, "prometheus.remote_write.metrics_service.receiver") &&
       strcontains(local.alloy_config, "loki.write.grafana_cloud_loki.receiver") &&
       strcontains(local.alloy_config, "loki.source.journal \"default\"") &&
+      strcontains(local.alloy_config, "log_type = \"application\"") &&
+      strcontains(local.alloy_config, "replacement  = \"system\"") &&
+      strcontains(local.alloy_config, "/var/log/backend/app.log") &&
+      strcontains(local.alloy_config, "stage.multiline") &&
+      strcontains(local.alloy_config, "format            = \"RFC3339Nano\"") &&
+      strcontains(local.alloy_config, "log_type = \"bootstrap\"") &&
+      strcontains(local.alloy_config, "/var/log/cloud-init-output.log") &&
+      !strcontains(base64decode(aws_launch_template.this.user_data), "amazon-cloudwatch-agent") &&
       !strcontains(local.alloy_config, "prometheus.remote_write ") &&
       !strcontains(local.alloy_config, "loki.write ") &&
       !strcontains(local.alloy_config, "local.file ")
     )
-    error_message = "Append the supplied Linux integration to the installer's generated destinations without custom collection or duplicate exporters."
+    error_message = "Append the supplied Linux integration to the installer's generated destinations with separate system, application and bootstrap streams and no duplicate exporters."
   }
 
 }
