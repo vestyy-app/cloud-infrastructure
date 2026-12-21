@@ -48,6 +48,7 @@ resource "aws_launch_template" "this" {
     env_exports             = local.env_exports
     secret_names            = var.secret_names
     cloudwatch_agent_config = local.cloudwatch_agent_config
+    alloy_bootstrap         = local.alloy_bootstrap
   }))
 
   tag_specifications {

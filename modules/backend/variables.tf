@@ -143,3 +143,39 @@ variable "service_role_name" {
   description = "Name of the IAM instance profile to attach (created by the environment's service_role module)."
   type        = string
 }
+
+variable "grafana_cloud" {
+  description = "Optional per-instance Alloy collection. Contains only public endpoints, labels and the secret ARN; never pass a token value."
+  type = object({
+    metrics_url = string
+    metrics_id  = string
+    logs_url    = string
+    logs_id     = string
+    token_arn   = string
+    environment = string
+  })
+  default = null
+
+  validation {
+    condition = var.grafana_cloud == null ? true : (
+      can(regex("^https://[^/]+/api/prom/push$", var.grafana_cloud.metrics_url)) &&
+      can(regex("^https://[^/]+/loki/api/v1/push$", var.grafana_cloud.logs_url)) &&
+      can(regex("^[0-9]+$", var.grafana_cloud.metrics_id)) &&
+      can(regex("^[0-9]+$", var.grafana_cloud.logs_id)) &&
+      startswith(var.grafana_cloud.token_arn, "arn:") &&
+      length(trimspace(var.grafana_cloud.environment)) > 0
+    )
+    error_message = "Grafana requires HTTPS metrics/Loki push URLs, numeric tenant IDs, a secret ARN and an environment label."
+  }
+}
+
+variable "alloy_version" {
+  description = "Pinned Alloy RPM version installed on new instances. Update deliberately after configuration validation."
+  type        = string
+  default     = "1.23.0"
+
+  validation {
+    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.alloy_version))
+    error_message = "alloy_version must be a numeric major.minor.patch release."
+  }
+}

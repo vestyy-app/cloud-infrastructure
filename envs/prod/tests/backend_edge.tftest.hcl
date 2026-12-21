@@ -39,6 +39,59 @@ variables {
   backend_image_tag           = "1.0.0"
 }
 
+run "alloy_reads_only_its_own_secret" {
+  command = plan
+
+  override_data {
+    target = data.aws_secretsmanager_secret.grafana_alloy
+    values = {
+      arn        = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
+      kms_key_id = null
+    }
+  }
+
+  assert {
+    condition = (
+      data.aws_secretsmanager_secret.grafana_alloy.name == "PROD/GRAFANA_ALLOY_TOKEN" &&
+      length(jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement) == 1 &&
+      jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement[0].Action == "secretsmanager:GetSecretValue" &&
+      jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement[0].Resource == data.aws_secretsmanager_secret.grafana_alloy.arn &&
+      !contains(values(module.app_config.secret_names), "PROD/GRAFANA_ALLOY_TOKEN") &&
+      !contains(values(module.app_config.secret_names), "PROD/GRAFANA_ACCESS_POLICY_TOKEN")
+    )
+    error_message = "Alloy must read only its named secret, and neither Grafana token may be injected into the app container."
+  }
+}
+
+run "alloy_kms_decryption_is_scoped_to_its_secret" {
+  command = plan
+
+  override_data {
+    target = data.aws_secretsmanager_secret.grafana_alloy
+    values = {
+      arn        = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
+      kms_key_id = "arn:aws:kms:ca-central-1:123456789012:key/11111111-1111-4111-8111-111111111111"
+    }
+  }
+
+  override_data {
+    target = data.aws_kms_key.grafana_alloy[0]
+    values = {
+      arn = "arn:aws:kms:ca-central-1:123456789012:key/11111111-1111-4111-8111-111111111111"
+    }
+  }
+
+  assert {
+    condition = (
+      length(jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement) == 2 &&
+      jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement[1].Action == "kms:Decrypt" &&
+      jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement[1].Resource == data.aws_kms_key.grafana_alloy[0].arn &&
+      jsondecode(aws_iam_role_policy.grafana_alloy.policy).Statement[1].Condition.StringEquals["kms:EncryptionContext:SecretARN"] == data.aws_secretsmanager_secret.grafana_alloy.arn
+    )
+    error_message = "KMS permissions must name the encryption key and restrict decryption to the Alloy secret context."
+  }
+}
+
 run "assets_domain_https" {
   command = plan
 

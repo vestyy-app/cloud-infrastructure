@@ -20,6 +20,8 @@ systemctl enable amazon-cloudwatch-agent
   -a fetch-config -m ec2 -s \
   -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 
+${alloy_bootstrap}
+
 # Fetch the allowlisted secrets from Secrets Manager using the instance profile.
 # Only secret names and their target environment-variable names are baked into
 # the launch template; values are written to a root-only env file so they never

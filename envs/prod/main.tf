@@ -113,6 +113,15 @@ module "backend" {
   environment_variables = local.backend_environment
   secret_names          = module.app_config.secret_names
   secret_name_prefix    = var.secret_name_prefix
+
+  grafana_cloud = {
+    metrics_url = "https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push"
+    metrics_id  = "3865881"
+    logs_url    = "https://logs-prod-018.grafana.net/loki/api/v1/push"
+    logs_id     = "1928608"
+    token_arn   = data.aws_secretsmanager_secret.grafana_alloy.arn
+    environment = "prod"
+  }
 }
 
 module "realtime" {

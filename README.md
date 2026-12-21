@@ -354,6 +354,75 @@ Instances boot with Docker, authenticate to ECR, pull
 `vestyy/backend:<backend_image_tag>`, and run it on port **80 → 8080**,
 logging to `/var/log/backend`.
 
+### Grafana Cloud Alloy
+
+Production launch templates install Alloy **1.23.0** as a host systemd service,
+one collector per instance. Configuration is owned by Terraform; Fleet Management
+remote configuration is disabled. `alloy_version` pins the RPM release. Packages
+come from Grafana's HTTPS repository with package and repository GPG checks enabled.
+
+The checked-in production connection uses metrics tenant `3865881` at
+`https://prometheus-prod-32-prod-ca-east-0.grafana.net/api/prom/push` and logs tenant
+`1928608` at `https://logs-prod-018.grafana.net/loki/api/v1/push`. These IDs and URLs
+are public configuration, not credentials. `envs/prod/grafana.tf` reads metadata
+for the existing **`PROD/GRAFANA_ALLOY_TOKEN`** secret and grants the EC2 role
+`GetSecretValue` only on that ARN. Customer-managed KMS keys also get a decrypt
+grant restricted to the secret's encryption context; the key policy must allow
+the role. **`PROD/GRAFANA_ACCESS_POLICY_TOKEN` is not used by Alloy.** Neither
+token belongs in the backend container, app-config secret map, user-data, tfvars
+or Terraform state. Terraform never reads the token value.
+
+Save the Alloy token as a plaintext SecretString, or as a JSON object with a
+`GRAFANA_ALLOY_TOKEN` (or `token`) key. It needs metrics and logs write permissions;
+Grafana's generated `set:alloy-data-write` scope includes telemetry writes. Revoke
+any token exposed outside Secrets Manager and replace its secret value before
+deployment. EC2 fetches the current token into a root-owned, Alloy-group-readable
+`0640` file, marked secret in Alloy. The fetch also runs before every Alloy start;
+after rotating a token, restart Alloy on each existing instance. A failed fetch
+does not overwrite the previous local token, but prevents that Alloy start until
+retrieval succeeds. No runtime secret is passed on a command line.
+
+Alloy collects Linux metrics every **60 seconds**, and tails
+`/var/log/backend/app.log` and `/var/log/cloud-init-output.log`. Application stack
+traces are grouped by timestamp. Labels include environment, service, region, ASG
+and the IMDSv2-derived instance ID; the host metrics job is
+`integrations/node_exporter`. Narrow file ACLs allow the Alloy user to read logs,
+including newly created application files. State and the metrics write-ahead log
+use the packaged service's `/var/lib/alloy/data` directory. Unsent data on an
+instance is not durable after that instance is terminated. This configuration
+does not add application metrics or traces; Spring Boot still exposes health only.
+
+Bootstrap queues a separate retrying `vestyy-alloy-setup` service, so telemetry
+package/secret failures do not stop backend startup. Its output is appended to the
+existing CloudWatch-forwarded bootstrap log. CloudWatch forwarding remains active.
+Alloy uses outbound HTTPS; it needs no additional ingress rule, public UI or ALB
+route. Other backend module consumers default to no Alloy installation.
+
+This is local infrastructure configuration, not confirmation of a deployment.
+Before deployment, run validation and review a complete production plan using
+`release.tfvars`. The expected changes include the secret metadata lookup, EC2
+read policy, launch-template version and ASG rolling refresh. Follow the apply
+policy above; verify the existing secret, network reachability and token scopes.
+On an approved rollout, check `systemctl status vestyy-alloy-setup alloy`,
+`journalctl -u alloy`, successful ingestion in Grafana Explore and instance labels
+across replacements. Install the Linux Server integration's dashboards in Grafana
+Cloud separately. No dashboards, remote pipelines or AWS integration are provisioned here.
+
+Local checks (no AWS writes):
+
+```bash
+terraform fmt -check -recursive
+terraform -chdir=modules/backend init -backend=false -input=false
+terraform -chdir=modules/backend validate
+terraform -chdir=modules/backend test
+terraform -chdir=envs/prod init -backend=false -input=false
+terraform -chdir=envs/prod validate
+terraform -chdir=envs/prod test
+python3 -m unittest discover -s scripts/tests -p test_alloy_bootstrap.py -v
+```
+
+### Backend runtime
+
 - **CloudWatch logs:** the CloudWatch agent forwards `/var/log/backend/app.log`
   and `/var/log/cloud-init-output.log` to `/aws/ec2/backend`, retained for seven
   days. Streams are named `<instance-id>/app` and `<instance-id>/cloud-init`;
