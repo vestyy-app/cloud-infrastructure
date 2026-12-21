@@ -4,7 +4,7 @@ locals {
   # Only non-secret values are embedded in the launch template. Secrets are
   # fetched at boot from Secrets Manager using var.secret_names.
   env_exports = join(" ", [
-    for k, v in var.environment_variables :
+    for k, v in merge(var.environment_variables, local.otel_environment) :
     "-e ${k}=\"${replace(replace(v, "\\", "\\\\"), "\"", "\\\"")}\""
   ])
 }
@@ -49,6 +49,7 @@ resource "aws_launch_template" "this" {
     secret_names            = var.secret_names
     cloudwatch_agent_config = local.cloudwatch_agent_config
     alloy_bootstrap         = local.alloy_bootstrap
+    otlp_enabled            = local.otlp_enabled
   }))
 
   tag_specifications {

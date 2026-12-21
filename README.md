@@ -408,6 +408,18 @@ failure or an instance reboot; user-data normally runs on first boot only. New
 ASG instances receive the launch-template bootstrap after the approved rollout.
 Other backend module consumers default to no Alloy installation.
 
+When `grafana_cloud.otlp` is configured, the backend Java agent exports traces,
+application metrics and logs as `vestyy-backend` over HTTP/protobuf to Alloy.
+The container reaches `host.docker.internal:4318` through Docker's host-gateway
+alias; Alloy listens only on Docker's host bridge. Bootstrap appends
+`backend-otel.alloy.tpl` after the existing Linux Server integration and uses the
+same host identity detector order. Alloy batches all three signals and sends them
+to the Grafana Cloud OTLP endpoint with its existing host-only
+`GCLOUD_RW_API_KEY`. The token needs trace, metric and log write permissions.
+There is no application file-log collector duplicating the OTLP logs; CloudWatch
+continues to forward backend files. See
+[backend OpenTelemetry rollout](docs/backend-tracing-rollout.md).
+
 Run formatting, backend module tests, both environment validations and production
 mock tests before promotion. The local bootstrap test uses stubbed commands and a
 fake token to check installer variables, append-before-run order and stopping on

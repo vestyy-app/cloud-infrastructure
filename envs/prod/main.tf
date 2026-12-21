@@ -122,6 +122,11 @@ module "backend" {
     token_arn   = data.aws_secretsmanager_secret.grafana_alloy.arn
     fleet_url   = "https://fleet-management-prod-012.grafana.net"
     fleet_id    = "1970835"
+    environment = "prod"
+    otlp = {
+      endpoint    = "https://otlp-gateway-prod-ca-east-0.grafana.net/otlp"
+      instance_id = "1970835"
+    }
   }
 }
 

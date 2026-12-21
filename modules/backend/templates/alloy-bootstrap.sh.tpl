@@ -28,6 +28,18 @@ cat >> ./config.alloy <<'LINUX_INTEGRATION'
 ${config}
 LINUX_INTEGRATION
 
+%{ if otlp_enabled ~}
+# Keep application OTLP on Docker's host-side bridge. The backend container uses
+# Docker's host-gateway alias to reach this same private address.
+ALLOY_OTLP_LISTEN_ADDRESS=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+[[ "$ALLOY_OTLP_LISTEN_ADDRESS" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+export ALLOY_OTLP_LISTEN_ADDRESS="$ALLOY_OTLP_LISTEN_ADDRESS:4318"
+cat >> ./config.alloy <<'BACKEND_OTLP'
+
+${otel_config}
+BACKEND_OTLP
+%{ endif ~}
+
 # This is the supplied run command, detached so cloud-init can finish.
 GCLOUD_FM_COLLECTOR_ID=$(hostname -s) \
   nohup ./alloy-linux-amd64 run ./config.alloy > ./alloy.log 2>&1 < /dev/null &

@@ -52,6 +52,9 @@ docker run -d \
   -v /var/log/backend:/logs \
   -e LOGGING_FILE_NAME=/logs/app.log \
   --env-file "$ENV_FILE" \
+%{ if otlp_enabled ~}
+  --add-host=host.docker.internal:host-gateway \
+%{ endif ~}
   ${env_exports} \
   ${ecr_url}:${image_tag}
 

@@ -86,3 +86,113 @@ run "reject_insecure_ingestion" {
 
   expect_failures = [var.grafana_cloud]
 }
+
+run "continue_logs_and_metrics_without_tracing" {
+  command = plan
+
+  variables {
+    grafana_cloud = {
+      metrics_url = "https://metrics.example.com/api/prom/push"
+      metrics_id  = "12345"
+      logs_url    = "https://logs.example.com/loki/api/v1/push"
+      logs_id     = "67890"
+      token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
+      environment = "prod"
+      fleet_url   = "https://fleet.example.com"
+      fleet_id    = "13579"
+    }
+  }
+
+  assert {
+    condition = (
+      !strcontains(local.otel_config, "otelcol.receiver.otlp") &&
+      !strcontains(base64decode(aws_launch_template.this.user_data), "--add-host") &&
+      !strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_SDK_DISABLED")
+    )
+    error_message = "Existing metrics/logs-only configurations must not inject an OTLP endpoint or change container networking."
+  }
+}
+
+run "continue_browser_traces_through_private_collector" {
+  command = plan
+
+  variables {
+    grafana_cloud = {
+      metrics_url = "https://metrics.example.com/api/prom/push"
+      metrics_id  = "12345"
+      logs_url    = "https://logs.example.com/loki/api/v1/push"
+      logs_id     = "67890"
+      token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
+      environment = "prod"
+      fleet_url   = "https://fleet.example.com"
+      fleet_id    = "13579"
+      otlp = {
+        endpoint    = "https://otlp.example.com/otlp"
+        instance_id = "13579"
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      strcontains(local.otel_config, "otelcol.receiver.otlp") &&
+      strcontains(local.otel_config, "endpoint = sys.env(\"ALLOY_OTLP_LISTEN_ADDRESS\")") &&
+      strcontains(local.otel_config, "username = \"13579\"") &&
+      strcontains(local.otel_config, var.grafana_cloud.otlp.endpoint) &&
+      strcontains(local.otel_config, "auth     = otelcol.auth.basic.backend.handler") &&
+      !strcontains(local.otel_config, "0.0.0.0:4318") &&
+      !strcontains(local.otel_config, "grpc {")
+    )
+    error_message = "Receive HTTP traces on the Docker bridge only and export using the OTLP tenant and local secret."
+  }
+
+  assert {
+    condition = (
+      strcontains(base64decode(aws_launch_template.this.user_data), "--add-host=host.docker.internal:host-gateway") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_EXPORTER_OTLP_ENDPOINT=\"http://host.docker.internal:4318\"") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_SDK_DISABLED=\"false\"") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_TRACES_SAMPLER=\"parentbased_always_on\"") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_SERVICE_NAME=\"vestyy-backend\"") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_METRICS_EXPORTER=\"otlp\"") &&
+      strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_LOGS_EXPORTER=\"otlp\"") &&
+      !strcontains(local.env_exports, "Authorization") &&
+      length(base64decode(aws_launch_template.this.user_data)) < 16384
+    )
+    error_message = "Export all Java telemetry through the private host alias, preserve upstream sampling and keep credentials out of the container and user-data."
+  }
+
+  assert {
+    condition = (
+      strcontains(local.otel_config, "metrics = [otelcol.processor.resourcedetection.backend.input]") &&
+      strcontains(local.otel_config, "logs    = [otelcol.processor.resourcedetection.backend.input]") &&
+      strcontains(local.otel_config, "metrics = [otelcol.exporter.otlphttp.backend.input]") &&
+      strcontains(local.otel_config, "logs    = [otelcol.exporter.otlphttp.backend.input]") &&
+      !strcontains(local.otel_config, "loki.source.file \"backend\"") &&
+      strcontains(local.alloy_config, "loki.source.journal \"default\"")
+    )
+    error_message = "Forward all three OTLP signals and retain bootstrap logs without duplicating OTLP application logs through file tailing."
+  }
+}
+
+run "reject_insecure_otlp" {
+  command = plan
+
+  variables {
+    grafana_cloud = {
+      metrics_url = "https://metrics.example.com/api/prom/push"
+      metrics_id  = "12345"
+      logs_url    = "https://logs.example.com/loki/api/v1/push"
+      logs_id     = "67890"
+      token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
+      environment = "prod"
+      fleet_url   = "https://fleet.example.com"
+      fleet_id    = "13579"
+      otlp = {
+        endpoint    = "http://otlp.example.com/otlp"
+        instance_id = "not-a-tenant"
+      }
+    }
+  }
+
+  expect_failures = [var.grafana_cloud]
+}

@@ -154,6 +154,11 @@ variable "grafana_cloud" {
     token_arn   = string
     fleet_url   = string
     fleet_id    = string
+    environment = optional(string, "unknown")
+    otlp = optional(object({
+      endpoint    = string
+      instance_id = string
+    }))
   })
   default = null
 
@@ -168,5 +173,13 @@ variable "grafana_cloud" {
       can(regex("^[0-9]+$", var.grafana_cloud.fleet_id))
     )
     error_message = "Grafana requires HTTPS metrics/Loki push URLs, numeric tenant IDs, a secret ARN and Fleet Management URL/tenant ID."
+  }
+
+  validation {
+    condition = var.grafana_cloud == null ? true : (var.grafana_cloud.otlp == null ? true : (
+      can(regex("^https://[^/]+/otlp$", var.grafana_cloud.otlp.endpoint)) &&
+      can(regex("^[0-9]+$", var.grafana_cloud.otlp.instance_id))
+    ))
+    error_message = "OTLP requires an HTTPS endpoint ending in /otlp and a numeric instance ID."
   }
 }

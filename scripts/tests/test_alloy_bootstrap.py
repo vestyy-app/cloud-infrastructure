@@ -27,8 +27,9 @@ class AlloyBootstrapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.config = (ROOT / "modules/backend/templates/config.alloy.tpl").read_text()
-        cls.bootstrap = render_template("alloy-bootstrap.sh.tpl", {
+        cls.variables = {
             "config": cls.config, "region": "ca-central-1",
+            "otel_config": "", "otlp_enabled": False,
             "grafana": {
                 "metrics_url": "https://metrics.example.com/api/prom/push",
                 "metrics_id": "12345",
@@ -38,12 +39,21 @@ class AlloyBootstrapTest(unittest.TestCase):
                 "fleet_id": "13579",
                 "token_arn": "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef",
             },
+        }
+        cls.bootstrap = render_template("alloy-bootstrap.sh.tpl", cls.variables)
+        cls.otel_bootstrap = render_template("alloy-bootstrap.sh.tpl", {
+            **cls.variables,
+            "otlp_enabled": True,
+            "otel_config": render_template("backend-otel.alloy.tpl", {
+                "otlp": {"endpoint": "https://otlp.example.com/otlp", "instance_id": "13579"},
+            }),
         })
 
     def test_rendered_shell_syntax(self):
-        subprocess.run(["bash", "-n"], input=self.bootstrap, text=True, check=True)
+        for script in (self.bootstrap, self.otel_bootstrap):
+            subprocess.run(["bash", "-n"], input=script, text=True, check=True)
 
-    def run_bootstrap(self, aws_status=0):
+    def run_bootstrap(self, aws_status=0, otlp_enabled=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             bin_dir = root / "bin"
@@ -63,6 +73,7 @@ printf '// generated base config\\n' > config.alloy
 ''')
             scripts = {
                 "yum": "#!/bin/sh\nexit 0\n",
+                "docker": "#!/bin/sh\necho 172.17.0.1\n",
                 "aws": '#!/bin/sh\nprintf "%s\\n" "glc_fake_test_token"\nexit "$TEST_AWS_STATUS"\n',
                 "curl": '#!/bin/sh\ncat "$TEST_INSTALLER"\n',
                 "hostname": "#!/bin/sh\necho test-host\n",
@@ -70,6 +81,9 @@ printf '// generated base config\\n' > config.alloy
 set -eu
 [ "$GCLOUD_RW_API_KEY" = "glc_fake_test_token" ]
 [ "$GCLOUD_FM_COLLECTOR_ID" = "test-host" ]
+if [ "$TEST_OTLP_ENABLED" = 1 ]; then
+  [ "$ALLOY_OTLP_LISTEN_ADDRESS" = "172.17.0.1:4318" ]
+fi
 [ "$1" = "./alloy-linux-amd64" ]
 [ "$2" = "run" ]
 [ "$3" = "./config.alloy" ]
@@ -81,13 +95,14 @@ touch "$TEST_CAPTURE"
                 executable.write_text(body)
                 executable.chmod(0o700)
             run_dir = root / "alloy"
-            script = self.bootstrap.replace("/opt/grafana-alloy", str(run_dir))
+            script = (self.otel_bootstrap if otlp_enabled else self.bootstrap).replace("/opt/grafana-alloy", str(run_dir))
             result = subprocess.run(
                 ["bash", "-euo", "pipefail"], input=script + "\nwait\n", text=True,
                 capture_output=True, env={
                     **os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"],
                     "TEST_AWS_STATUS": str(aws_status), "TEST_INSTALLER": str(installer),
                     "TEST_CAPTURE": str(root / "started"),
+                    "TEST_OTLP_ENABLED": "1" if otlp_enabled else "0",
                 },
             )
             self.assertNotIn("glc_fake_test_token", result.stdout + result.stderr)
@@ -100,6 +115,16 @@ touch "$TEST_CAPTURE"
         self.assertTrue(started)
         self.assertTrue(config.endswith(self.config + "\n"))
         self.assertEqual(config.count('discovery.relabel "integrations_node_exporter"'), 1)
+
+    def test_otlp_append_and_private_listener(self):
+        status, started, config = self.run_bootstrap(otlp_enabled=True)
+        self.assertEqual(status, 0)
+        self.assertTrue(started)
+        self.assertEqual(config.count('otelcol.receiver.otlp "backend"'), 1)
+        self.assertIn('metrics = [otelcol.processor.resourcedetection.backend.input]', config)
+        self.assertIn('logs    = [otelcol.processor.resourcedetection.backend.input]', config)
+        self.assertIn('sys.env("GCLOUD_RW_API_KEY")', config)
+        self.assertNotIn('glc_fake_test_token', config)
 
     def test_secret_failure_stops_before_install_or_run(self):
         status, started, config = self.run_bootstrap(aws_status=1)
