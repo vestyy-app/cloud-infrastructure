@@ -61,6 +61,9 @@ instance_id=$(curl -fsS --connect-timeout 3 --max-time 10 \
 [[ "$instance_id" =~ ^i-[0-9a-f]+$ ]]
 printf 'ALLOY_INSTANCE_ID=%s\n' "$instance_id" > /etc/alloy/instance.env
 
+# Allow the packaged Alloy user to read the host system journal.
+usermod -a -G adm,systemd-journal alloy
+
 # Grant read access to existing logs and future rotated application logs.
 setfacl -m u:alloy:rx,d:u:alloy:rx /var/log/backend
 find /var/log/backend -maxdepth 1 -type f -exec setfacl -m u:alloy:r {} +

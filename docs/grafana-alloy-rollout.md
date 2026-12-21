@@ -16,13 +16,17 @@ Alloy token retains the generated telemetry-write scopes.
 - Create `aws_iam_role_policy.grafana_alloy`, granting the EC2 role read access to
   the exact Alloy secret ARN, plus scoped KMS decryption if required.
 - Update `module.backend.aws_launch_template.this` with the pinned Alloy 1.23.0
-  setup, local host metrics, backend/bootstrap logs and instance labels.
+  setup, the supplied Linux integration metrics/journal pipeline, backend/bootstrap
+  logs and host/EC2 labels. The Alloy user needs `adm` and `systemd-journal` access.
 - Update `module.backend.aws_autoscaling_group.this` to the new launch-template
   version, triggering its existing rolling refresh.
 
-The real plan's decoded launch-template user-data is **10,507 bytes**, within
-EC2's 16 KiB limit. No new ingress rules or Fleet remote configuration are added.
-CloudWatch forwarding remains enabled.
+The original plan's decoded launch-template user-data was **10,507 bytes**, before
+the supplied Linux integration pipeline was added. Check the rendered size again
+in the final production plan against EC2's 16 KiB limit. No new ingress rules or
+Fleet remote configuration are added. CloudWatch forwarding remains enabled.
+The updated bootstrap reconstructed with the original production plan inputs is
+**13,688 bytes** and passes Bash syntax and Alloy configuration validation.
 
 ## Original workstation plan snapshot
 

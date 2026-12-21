@@ -382,12 +382,22 @@ after rotating a token, restart Alloy on each existing instance. A failed fetch
 does not overwrite the previous local token, but prevents that Alloy start until
 retrieval succeeds. No runtime secret is passed on a command line.
 
-Alloy collects Linux metrics every **60 seconds**, and tails
-`/var/log/backend/app.log` and `/var/log/cloud-init-output.log`. Application stack
-traces are grouped by timestamp. Labels include environment, service, region, ASG
-and the IMDSv2-derived instance ID; the host metrics job is
-`integrations/node_exporter`. Narrow file ACLs allow the Alloy user to read logs,
-including newly created application files. State and the metrics write-ahead log
+Alloy uses the supplied Linux Server integration pipeline, collecting Linux
+metrics every **60 seconds** and system journal logs with a **12-hour** lookback.
+The metric pipeline drops `node_scrape_collector_*` series and detects the host
+resource ID through the ordered environment/EC2/Azure/GCP/system detectors.
+Metrics and journal logs use the hostname as `instance`, with the job
+`integrations/node_exporter`; metrics also carry the detected `host_id`. Journal
+entries retain unit, boot ID, transport and level labels. The Alloy user joins
+the `adm` and `systemd-journal` groups to read the journal.
+
+Alloy also tails `/var/log/backend/app.log` and `/var/log/cloud-init-output.log`.
+Application stack traces are grouped by timestamp. These file streams retain
+their EC2 ID `instance` labels and their `backend` / `cloud-init` jobs. All outgoing
+metrics and logs include environment, service, region, ASG and a shared
+`ec2_instance_id` label from IMDSv2 for correlation across sources. Narrow file
+ACLs allow the Alloy user to read existing and newly created application logs.
+State and the metrics write-ahead log
 use the packaged service's `/var/lib/alloy/data` directory. Unsent data on an
 instance is not durable after that instance is terminated. This configuration
 does not add application metrics or traces; Spring Boot still exposes health only.

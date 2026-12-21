@@ -48,6 +48,21 @@ run "collect_local_host_and_logs_with_separate_credentials" {
 
   assert {
     condition = (
+      strcontains(local.alloy_config, "replacement  = constants.hostname") &&
+      strcontains(local.alloy_config, "otelcol.processor.resourcedetection \"integrations_node_exporter\"") &&
+      strcontains(local.alloy_config, "otelcol.exporter.prometheus \"integrations_node_exporter\"") &&
+      strcontains(local.alloy_config, "prometheus.remote_write.metrics_service.receiver") &&
+      strcontains(local.alloy_config, "loki.write.grafana_cloud_loki.receiver") &&
+      strcontains(local.alloy_config, "loki.source.journal \"default\"") &&
+      strcontains(local.alloy_config, "ec2_instance_id = sys.env(\"ALLOY_INSTANCE_ID\")") &&
+      strcontains(local.alloy_bootstrap, "usermod -a -G adm,systemd-journal alloy") &&
+      !strcontains(local.alloy_config, "prometheus.scrape \"host\"")
+    )
+    error_message = "Use the supplied integration pipeline and journal access, connected to our authenticated destinations without duplicate host scraping."
+  }
+
+  assert {
+    condition = (
       strcontains(base64decode(aws_launch_template.this.user_data), var.grafana_cloud.token_arn) &&
       strcontains(base64decode(aws_launch_template.this.user_data), "systemctl enable --now --no-block vestyy-alloy-setup") &&
       !strcontains(base64decode(aws_launch_template.this.user_data), "GRAFANA_ACCESS_POLICY_TOKEN") &&
