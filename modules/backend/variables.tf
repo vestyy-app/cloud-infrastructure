@@ -145,14 +145,15 @@ variable "service_role_name" {
 }
 
 variable "grafana_cloud" {
-  description = "Optional per-instance Alloy collection. Contains only public endpoints, labels and the secret ARN; never pass a token value."
+  description = "Optional per-instance Alloy collection. Contains only public endpoints, tenant IDs and the secret ARN; never pass a token value."
   type = object({
     metrics_url = string
     metrics_id  = string
     logs_url    = string
     logs_id     = string
     token_arn   = string
-    environment = string
+    fleet_url   = string
+    fleet_id    = string
   })
   default = null
 
@@ -163,19 +164,9 @@ variable "grafana_cloud" {
       can(regex("^[0-9]+$", var.grafana_cloud.metrics_id)) &&
       can(regex("^[0-9]+$", var.grafana_cloud.logs_id)) &&
       startswith(var.grafana_cloud.token_arn, "arn:") &&
-      length(trimspace(var.grafana_cloud.environment)) > 0
+      can(regex("^https://[^/]+$", var.grafana_cloud.fleet_url)) &&
+      can(regex("^[0-9]+$", var.grafana_cloud.fleet_id))
     )
-    error_message = "Grafana requires HTTPS metrics/Loki push URLs, numeric tenant IDs, a secret ARN and an environment label."
-  }
-}
-
-variable "alloy_version" {
-  description = "Pinned Alloy RPM version installed on new instances. Update deliberately after configuration validation."
-  type        = string
-  default     = "1.23.0"
-
-  validation {
-    condition     = can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.alloy_version))
-    error_message = "alloy_version must be a numeric major.minor.patch release."
+    error_message = "Grafana requires HTTPS metrics/Loki push URLs, numeric tenant IDs, a secret ARN and Fleet Management URL/tenant ID."
   }
 }

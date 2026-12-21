@@ -1,79 +1,54 @@
-# Production Alloy rollout review — 2026-12-21
+# Production Alloy rollout — official binary flow
 
-Status: implemented and checked locally; **not applied**. No token values were
-read into Terraform, committed or used in local checks.
+The current configuration replaces the custom Alloy systemd/RPM bootstrap with
+the user-supplied Grafana Cloud Linux binary installer and run commands. See the
+README's Grafana Cloud Alloy section for the exact public connection values.
 
-## Credential decision
+- Runtime credential: plaintext `PROD/GRAFANA_ALLOY_TOKEN` from Secrets Manager.
+- Separate `PROD/GRAFANA_ACCESS_POLICY_TOKEN`: not consumed.
+- Fleet Management enabled with tenant `1970835`, 60s polling and `{}` attributes.
+- Run installer with `RUN_ALLOY=0`, append the supplied Linux Server snippet,
+  then start `./alloy-linux-amd64 run ./config.alloy` with the supplied token and
+  collector-ID environment variables. Only detachment/log redirection is added.
+- Remove custom Alloy service units, setup/token scripts, RPM repository setup,
+  local token files, service-user/ACL setup and custom file/label pipelines.
+- Keep the original Docker/backend and CloudWatch configuration.
 
-Alloy reads the existing `PROD/GRAFANA_ALLOY_TOKEN` secret at runtime. The separate
-`PROD/GRAFANA_ACCESS_POLICY_TOKEN` is not consumed. Replace the exposed Alloy token
-in Grafana and Secrets Manager before deployment; the other token was not shared
-as part of this setup. A token name alone does not prove scopes: ensure the saved
-Alloy token retains the generated telemetry-write scopes.
+The EC2 secret-read policy remains necessary. Terraform never reads the token
+value. The token must have the generated `set:alloy-data-write` permissions for
+Fleet registration/configuration and telemetry writes.
 
-## Expected Alloy changes
+## Live remediation verified on 2026-12-21
 
-- Create `aws_iam_role_policy.grafana_alloy`, granting the EC2 role read access to
-  the exact Alloy secret ARN, plus scoped KMS decryption if required.
-- Update `module.backend.aws_launch_template.this` with the pinned Alloy 1.23.0
-  setup, the supplied Linux integration metrics/journal pipeline, backend/bootstrap
-  logs and host/EC2 labels. The Alloy user needs `adm` and `systemd-journal` access.
-- Update `module.backend.aws_autoscaling_group.this` to the new launch-template
-  version, triggering its existing rolling refresh.
+On `i-08b56b00c6c0fb17c`, launch-template version 17 contained the first custom
+setup, whose service was failing before the Alloy RPM was installed. At the
+user's explicit request, the Alloy-specific services, helper scripts, repository
+configuration and local credential files were removed. The supplied official
+binary installer was then run using `PROD/GRAFANA_ALLOY_TOKEN`, followed by the
+supplied Linux snippet and binary run command. The backend and original
+CloudWatch services were not modified.
 
-The original plan's decoded launch-template user-data was **10,507 bytes**, before
-the supplied Linux integration pipeline was added. Check the rendered size again
-in the final production plan against EC2's 16 KiB limit. No new ingress rules or
-Fleet remote configuration are added. CloudWatch forwarding remains enabled.
-The updated bootstrap reconstructed with the original production plan inputs is
-**13,688 bytes** and passes Bash syntax and Alloy configuration validation.
+The host already provides curl through `curl-minimal`; attempting to install the
+full `curl` package conflicts on Amazon Linux 2023. Bootstrap now uses the
+existing executable and installs only `unzip` if missing.
 
-## Original workstation plan snapshot
+Live checks confirmed the binary process, successful local readiness, a
+successfully loaded Fleet remote configuration and zero Alloy error log lines.
+At the first delivery check, host metrics reported 380 samples sent and journal
+logs reported 2,371 entries sent with HTTP 204 responses and zero dropped
+entries. These are sender-side delivery checks, not a browser dashboard review.
 
-This plan was generated on the original workstation branch, before the Alloy
-commit was moved onto the latest remote `dev`. That newer base already carries
-the production-aligned Lambda tags and `AdminDeleteUser` permission listed below.
-The original saved plan is obsolete and must not be used for deployment. The
-final `dev` commit needs its own fresh production plan before promotion/apply.
+The source also passed backend module tests (6), production mock tests (7), local
+Python tests (9), both environment validations, formatting and Alloy validation
+of the official generated base plus the exact supplied integration snippet.
 
-Command reviewed:
+The live remediation changes the current host, not the ASG launch template.
+Future ASG instances need the corrected launch template to be deployed. Follow
+`AGENTS.md`: review a fresh production plan and obtain explicit approval before
+Terraform apply. Old saved plans are obsolete. The detached binary has no
+service supervisor and does not automatically restart on failure or reboot.
 
-```bash
-terraform -chdir=envs/prod plan -input=false -lock=false \
-  -var-file=../../release.tfvars -out=/tmp/vestyy-alloy-validation/prod.tfplan
-```
-
-Result at that original checkout: **1 to add, 7 to change, 0 to destroy**. In
-addition to Alloy, its older release file and role policy proposed:
-
-| Resource | Existing production value | Planned value |
-| --- | --- | --- |
-| Email Lambda image | `vestyy/email-function:2.3.0` | `vestyy/email-function:2.1.0` |
-| Listing processor image | `vestyy/listing-processor-function:2.1.0` | `vestyy/listing-processor-function:2.0.0` |
-| EC2 role Cognito statement | Includes `cognito-idp:AdminDeleteUser` | Removes that action |
-
-Each Lambda image change also updated its `live` alias. These differences existed
-outside the Alloy change and are preserved correctly by basing this commit on
-the latest `dev`. **Do not apply this original saved plan.** Regenerate and review
-the complete plan from the final deployment commit, then obtain explicit
-production approval under `AGENTS.md`. A saved local plan is not a standing approval.
-
-## Verification performed
-
-- Terraform formatting, validation and diff whitespace checks passed.
-- Backend module plan tests: 6 passed, covering enabled/disabled collection,
-  HTTPS validation and the existing networking/logging behavior.
-- Production mock plan tests: 7 passed, including exact secret access, scoped
-  KMS decryption and existing edge configuration.
-- Local bootstrap tests: 4 passed, including shell syntax, plaintext/JSON secret
-  handling, no secret output and preservation of prior credentials on failure.
-- Official Alloy 1.23.0 Linux binary checksum matched its release manifest;
-  `alloy validate` accepted the rendered configuration using a fake local token.
-- Real production plan succeeded using existing AWS credentials. It checked the
-  Alloy secret's existence/metadata, not its token value or actual write scopes.
-
-Not verified: Amazon Linux package installation, runtime IAM/ACL behavior, actual
-Grafana ingestion or ASG replacement behavior. After an approved deployment,
-check the setup/Alloy services, metrics/logs in Explore, distinct instance labels
-and continued CloudWatch logs. Install the Linux integration dashboards in the
-Grafana UI separately.
+Verification should cover Terraform formatting/validation and mock tests, the
+local fake-token installer/run test, and Alloy validation of the official base
+config plus the supplied snippet. Live verification must separately check the
+binary process, local readiness, Fleet registration, metrics and journal logs.

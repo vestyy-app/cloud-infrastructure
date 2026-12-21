@@ -120,7 +120,8 @@ module "backend" {
     logs_url    = "https://logs-prod-018.grafana.net/loki/api/v1/push"
     logs_id     = "1928608"
     token_arn   = data.aws_secretsmanager_secret.grafana_alloy.arn
-    environment = "prod"
+    fleet_url   = "https://fleet-management-prod-012.grafana.net"
+    fleet_id    = "1970835"
   }
 }
 

@@ -14,7 +14,7 @@ run "alloy_is_opt_in" {
   command = plan
 
   assert {
-    condition     = !strcontains(base64decode(aws_launch_template.this.user_data), "vestyy-alloy-setup")
+    condition     = !strcontains(base64decode(aws_launch_template.this.user_data), "install-linux-binary.sh")
     error_message = "Other backend module consumers must not install Alloy without connection configuration."
   }
 }
@@ -29,50 +29,44 @@ run "collect_local_host_and_logs_with_separate_credentials" {
       logs_url    = "https://logs.example.com/loki/api/v1/push"
       logs_id     = "67890"
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
-      environment = "prod"
+      fleet_url   = "https://fleet.example.com"
+      fleet_id    = "13579"
     }
   }
 
   assert {
     condition = (
-      strcontains(local.alloy_config, var.grafana_cloud.metrics_url) &&
-      strcontains(local.alloy_config, var.grafana_cloud.logs_url) &&
-      strcontains(local.alloy_config, "username = \"12345\"") &&
-      strcontains(local.alloy_config, "username = \"67890\"") &&
-      strcontains(local.alloy_config, "scrape_interval = \"60s\"") &&
-      strcontains(local.alloy_config, "is_secret = true") &&
-      !strcontains(local.alloy_config, "remotecfg")
+      strcontains(local.alloy_bootstrap, var.grafana_cloud.metrics_url) &&
+      strcontains(local.alloy_bootstrap, var.grafana_cloud.logs_url) &&
+      strcontains(local.alloy_bootstrap, var.grafana_cloud.fleet_url) &&
+      strcontains(local.alloy_bootstrap, "GCLOUD_FM_HOSTED_ID=\"13579\"") &&
+      strcontains(local.alloy_bootstrap, "RUN_ALLOY=0") &&
+      strcontains(local.alloy_bootstrap, "install-linux-binary.sh") &&
+      strcontains(local.alloy_bootstrap, "nohup ./alloy-linux-amd64 run ./config.alloy") &&
+      strcontains(local.alloy_bootstrap, var.grafana_cloud.token_arn) &&
+      !strcontains(local.alloy_bootstrap, "alloy.service") &&
+      !strcontains(local.alloy_bootstrap, "systemctl") &&
+      !strcontains(local.alloy_bootstrap, "GRAFANA_ACCESS_POLICY_TOKEN") &&
+      !strcontains(local.alloy_bootstrap, "grafana-token") &&
+      length(base64decode(aws_launch_template.this.user_data)) < 16384
     )
-    error_message = "Use distinct metrics/logs tenants, local secret loading, 60s metrics and Terraform-owned configuration."
+    error_message = "Use Grafana's binary installer/run flow with Fleet enabled and only the Alloy secret; no custom service or token files."
   }
 
   assert {
     condition = (
       strcontains(local.alloy_config, "replacement  = constants.hostname") &&
       strcontains(local.alloy_config, "otelcol.processor.resourcedetection \"integrations_node_exporter\"") &&
-      strcontains(local.alloy_config, "otelcol.exporter.prometheus \"integrations_node_exporter\"") &&
       strcontains(local.alloy_config, "prometheus.remote_write.metrics_service.receiver") &&
       strcontains(local.alloy_config, "loki.write.grafana_cloud_loki.receiver") &&
       strcontains(local.alloy_config, "loki.source.journal \"default\"") &&
-      strcontains(local.alloy_config, "ec2_instance_id = sys.env(\"ALLOY_INSTANCE_ID\")") &&
-      strcontains(local.alloy_bootstrap, "usermod -a -G adm,systemd-journal alloy") &&
-      !strcontains(local.alloy_config, "prometheus.scrape \"host\"")
+      !strcontains(local.alloy_config, "prometheus.remote_write ") &&
+      !strcontains(local.alloy_config, "loki.write ") &&
+      !strcontains(local.alloy_config, "local.file ")
     )
-    error_message = "Use the supplied integration pipeline and journal access, connected to our authenticated destinations without duplicate host scraping."
+    error_message = "Append the supplied Linux integration to the installer's generated destinations without custom collection or duplicate exporters."
   }
 
-  assert {
-    condition = (
-      strcontains(base64decode(aws_launch_template.this.user_data), var.grafana_cloud.token_arn) &&
-      strcontains(base64decode(aws_launch_template.this.user_data), "systemctl enable --now --no-block vestyy-alloy-setup") &&
-      !strcontains(base64decode(aws_launch_template.this.user_data), "GRAFANA_ACCESS_POLICY_TOKEN") &&
-      strcontains(local.alloy_config, "/var/log/backend/app.log") &&
-      strcontains(local.alloy_config, "/var/log/cloud-init-output.log") &&
-      strcontains(local.alloy_config, "stage.multiline") &&
-      length(base64decode(aws_launch_template.this.user_data)) < 16384
-    )
-    error_message = "Install Alloy independently with only its own secret ARN, both log sources and multiline processing, within EC2's user-data limit."
-  }
 }
 
 run "reject_insecure_ingestion" {
@@ -85,7 +79,8 @@ run "reject_insecure_ingestion" {
       logs_url    = "https://logs.example.com/loki/api/v1/push"
       logs_id     = "67890"
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
-      environment = "prod"
+      fleet_url   = "https://fleet.example.com"
+      fleet_id    = "13579"
     }
   }
 

@@ -1,10 +1,5 @@
-// Terraform owns this configuration. Fleet remote configuration is disabled.
-local.file "grafana_token" {
-  filename  = "/etc/alloy/grafana-token"
-  is_secret = true
-}
-
-discovery.relabel "integrations_node_exporter" {targets = prometheus.exporter.unix.integrations_node_exporter.targets
+discovery.relabel "integrations_node_exporter" {
+  targets = prometheus.exporter.unix.integrations_node_exporter.targets
 
   rule {
     target_label = "instance"
@@ -36,7 +31,6 @@ prometheus.exporter.unix "integrations_node_exporter" {
 }
 
 prometheus.scrape "integrations_node_exporter" {
-  scrape_interval = "60s"
   targets    = discovery.relabel.integrations_node_exporter.output
   forward_to = [prometheus.relabel.integrations_node_exporter.receiver]
 }
@@ -150,66 +144,5 @@ declare "journal_module" {
   }
   loki.process "default" {
       forward_to    = argument.forward_to.value
-  }
-}
-
-prometheus.remote_write "metrics_service" {
-  external_labels = {
-    ec2_instance_id = sys.env("ALLOY_INSTANCE_ID"),
-    environment = ${jsonencode(grafana.environment)},
-    service     = ${jsonencode(service)},
-    region      = ${jsonencode(region)},
-    asg         = ${jsonencode(asg_name)},
-  }
-  endpoint {
-    url = ${jsonencode(grafana.metrics_url)}
-    basic_auth {
-      username = ${jsonencode(grafana.metrics_id)}
-      password = local.file.grafana_token.content
-    }
-  }
-}
-
-loki.source.file "backend" {
-  targets = [{
-    __path__ = "/var/log/backend/app.log",
-    job      = "backend",
-    instance = sys.env("ALLOY_INSTANCE_ID"),
-  }]
-  forward_to = [loki.process.backend.receiver]
-}
-
-loki.process "backend" {
-  stage.multiline {
-    firstline     = "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
-    max_wait_time = "3s"
-    max_lines     = 256
-  }
-  forward_to = [loki.write.grafana_cloud_loki.receiver]
-}
-
-loki.source.file "bootstrap" {
-  targets = [{
-    __path__ = "/var/log/cloud-init-output.log",
-    job      = "cloud-init",
-    instance = sys.env("ALLOY_INSTANCE_ID"),
-  }]
-  forward_to = [loki.write.grafana_cloud_loki.receiver]
-}
-
-loki.write "grafana_cloud_loki" {
-  external_labels = {
-    ec2_instance_id = sys.env("ALLOY_INSTANCE_ID"),
-    environment = ${jsonencode(grafana.environment)},
-    service     = ${jsonencode(service)},
-    region      = ${jsonencode(region)},
-    asg         = ${jsonencode(asg_name)},
-  }
-  endpoint {
-    url = ${jsonencode(grafana.logs_url)}
-    basic_auth {
-      username = ${jsonencode(grafana.logs_id)}
-      password = local.file.grafana_token.content
-    }
   }
 }

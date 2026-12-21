@@ -26,71 +26,86 @@ def render_template(name, variables):
 class AlloyBootstrapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.config = render_template("config.alloy.tpl", {
+        cls.config = (ROOT / "modules/backend/templates/config.alloy.tpl").read_text()
+        cls.bootstrap = render_template("alloy-bootstrap.sh.tpl", {
+            "config": cls.config, "region": "ca-central-1",
             "grafana": {
                 "metrics_url": "https://metrics.example.com/api/prom/push",
                 "metrics_id": "12345",
                 "logs_url": "https://logs.example.com/loki/api/v1/push",
                 "logs_id": "67890",
-                "environment": "prod",
+                "fleet_url": "https://fleet.example.com",
+                "fleet_id": "13579",
+                "token_arn": "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef",
             },
-            "region": "ca-central-1", "asg_name": "backend-asg", "service": "backend",
         })
-        cls.bootstrap = render_template("alloy-bootstrap.sh.tpl", {
-            "config": cls.config, "region": "ca-central-1", "version": "1.23.0",
-            "token_arn": "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef",
-        })
-        cls.token_script = cls.bootstrap.split("<<'ALLOY_TOKEN'\n", 1)[1].split("\nALLOY_TOKEN", 1)[0]
 
     def test_rendered_shell_syntax(self):
-        for script in (
-            self.bootstrap, self.token_script,
-            self.bootstrap.split("<<'ALLOY_SETUP'\n", 1)[1].split("\nALLOY_SETUP", 1)[0],
-        ):
-            subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+        subprocess.run(["bash", "-n"], input=self.bootstrap, text=True, check=True)
 
-    def run_token_fetch(self, secret, aws_status=0):
+    def run_bootstrap(self, aws_status=0):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            # Preserve a prior working token if retrieval or validation fails.
-            target = root / "grafana-token"
-            target.write_text("glc_existing_test_token")
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            for name, body in {
-                "aws": '#!/bin/bash\nprintf "%s\\n" "$TEST_SECRET"\nexit "$TEST_AWS_STATUS"\n',
-                "chown": "#!/bin/bash\nexit 0\n",
-            }.items():
+            installer = root / "installer.sh"
+            installer.write_text('''set -eu
+[ "$RUN_ALLOY" = 0 ]
+[ "$GCLOUD_RW_API_KEY" = "glc_fake_test_token" ]
+[ "$GCLOUD_HOSTED_METRICS_ID" = "12345" ]
+[ "$GCLOUD_HOSTED_LOGS_ID" = "67890" ]
+[ "$GCLOUD_FM_URL" = "https://fleet.example.com" ]
+[ "$GCLOUD_FM_HOSTED_ID" = "13579" ]
+[ "$GCLOUD_FM_POLL_FREQUENCY" = "60s" ]
+[ "$GCLOUD_FM_LOCAL_ATTRIBUTES" = "{}" ]
+[ "$ARCH" = "amd64" ]
+printf '// generated base config\\n' > config.alloy
+''')
+            scripts = {
+                "yum": "#!/bin/sh\nexit 0\n",
+                "aws": '#!/bin/sh\nprintf "%s\\n" "glc_fake_test_token"\nexit "$TEST_AWS_STATUS"\n',
+                "curl": '#!/bin/sh\ncat "$TEST_INSTALLER"\n',
+                "hostname": "#!/bin/sh\necho test-host\n",
+                "nohup": """#!/bin/sh
+set -eu
+[ "$GCLOUD_RW_API_KEY" = "glc_fake_test_token" ]
+[ "$GCLOUD_FM_COLLECTOR_ID" = "test-host" ]
+[ "$1" = "./alloy-linux-amd64" ]
+[ "$2" = "run" ]
+[ "$3" = "./config.alloy" ]
+touch "$TEST_CAPTURE"
+""",
+            }
+            for name, body in scripts.items():
                 executable = bin_dir / name
                 executable.write_text(body)
                 executable.chmod(0o700)
-            script = self.token_script.replace("/etc/alloy/", str(root) + "/")
+            run_dir = root / "alloy"
+            script = self.bootstrap.replace("/opt/grafana-alloy", str(run_dir))
             result = subprocess.run(
-                ["bash"], input=script, text=True, capture_output=True,
-                env={**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"],
-                     "TEST_SECRET": secret, "TEST_AWS_STATUS": str(aws_status)},
+                ["bash", "-euo", "pipefail"], input=script + "\nwait\n", text=True,
+                capture_output=True, env={
+                    **os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"],
+                    "TEST_AWS_STATUS": str(aws_status), "TEST_INSTALLER": str(installer),
+                    "TEST_CAPTURE": str(root / "started"),
+                },
             )
-            self.assertNotIn(secret, result.stdout + result.stderr)
-            self.assertEqual(list(root.glob(".grafana-token.*")), [])
-            return result.returncode, target.read_text(), target.stat().st_mode & 0o777
+            self.assertNotIn("glc_fake_test_token", result.stdout + result.stderr)
+            config = run_dir / "config.alloy"
+            return result.returncode, (root / "started").exists(), config.read_text() if config.exists() else ""
 
-    def test_plaintext_and_key_value_secrets(self):
-        token = "glc_fake_test_token"
-        for secret in (token, json.dumps({"GRAFANA_ALLOY_TOKEN": token}), json.dumps({"token": token})):
-            with self.subTest(secret_format=secret[:1]):
-                status, saved, mode = self.run_token_fetch(secret)
-                self.assertEqual((status, saved, mode), (0, token, 0o640))
+    def test_install_then_append_then_run(self):
+        status, started, config = self.run_bootstrap()
+        self.assertEqual(status, 0)
+        self.assertTrue(started)
+        self.assertTrue(config.endswith(self.config + "\n"))
+        self.assertEqual(config.count('discovery.relabel "integrations_node_exporter"'), 1)
 
-    def test_bad_secret_preserves_previous_token(self):
-        for secret in ("invalid", '{"unexpected":"private"}', '{"token":123}', "glc_bad\nvalue"):
-            status, saved, _ = self.run_token_fetch(secret)
-            self.assertNotEqual(status, 0)
-            self.assertEqual(saved, "glc_existing_test_token")
-
-    def test_failed_aws_request_preserves_previous_token(self):
-        status, saved, _ = self.run_token_fetch("glc_partial_test_token", aws_status=1)
+    def test_secret_failure_stops_before_install_or_run(self):
+        status, started, config = self.run_bootstrap(aws_status=1)
         self.assertNotEqual(status, 0)
-        self.assertEqual(saved, "glc_existing_test_token")
+        self.assertFalse(started)
+        self.assertEqual(config, "")
 
 
 if __name__ == "__main__":
