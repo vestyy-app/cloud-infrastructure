@@ -6,6 +6,11 @@ It does not restore the older RPM, custom systemd service or token-file setup.
 
 The backend image contains checksum-pinned OpenTelemetry Java agent 2.34.0,
 enabled by default, with traces, application metrics and logs exported over OTLP.
+The image also enables Micrometer and Spring Boot Actuator registry
+instrumentation, routing Spring Boot metrics through the same agent SDK/exporter.
+The agent owns HTTP/JDBC/client spans and trace/span MDC; there is no second
+application tracing exporter. Micrometer and agent metrics can overlap, so select
+the intended metric/scope in dashboards rather than adding both together.
 Production's optional `grafana_cloud.otlp` connection supplies:
 
 - Service `vestyy-backend`, namespace `vestyy`, environment `prod` and image tag.
@@ -51,5 +56,15 @@ Release the backend image, review the appropriate image tag and token scopes,
 then promote the infrastructure through the normal production process. Regenerate
 and review the complete production plan under `AGENTS.md` before any apply.
 This change does not assert a published image, deployed production collector or
-verified live Grafana ingestion. The frontend now retains Vercel observability
-and no longer uses browser Faro; backend telemetry remains independent.
+verified live Grafana ingestion. The frontend retains Vercel observability and
+uses production browser Faro plus Next.js `@vercel/otel`. Its server exporter
+must reach the same Grafana stack. W3C `traceparent` joins browser → Next.js →
+backend spans into one request trace; see `web-app/doc/observability.md` in the
+combined workspace. The Micrometer bridge settings require a new backend image;
+the earlier validation results above predate that addition.
+
+The Micrometer addition was separately checked on 2026-12-21 using the updated
+Docker image and an isolated H2 backend through local Alloy to a mock OTLP
+endpoint. Micrometer instrumentation-scope metrics, incoming HTTP parent context,
+JDBC spans and trace-correlated application logs passed. This used the existing
+packaged backend JAR; no production PostgreSQL or live Grafana ingestion was tested.
