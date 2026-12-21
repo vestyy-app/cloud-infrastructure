@@ -54,6 +54,7 @@ BACKEND_OTLP
 %{ endif ~}
 
 # This is the supplied run command, detached so cloud-init can finish.
+export VESTYY_OTLP_ENABLED=${jsonencode(otlp_enabled)}
 GCLOUD_FM_COLLECTOR_ID=$(hostname -s) \
   nohup ./alloy-linux-amd64 run ./config.alloy > ./alloy.log 2>&1 < /dev/null &
 unset GCLOUD_RW_API_KEY

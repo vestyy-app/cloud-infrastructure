@@ -94,6 +94,9 @@ set -eu
 [ "$GCLOUD_FM_COLLECTOR_ID" = "test-host" ]
 if [ "$TEST_OTLP_ENABLED" = 1 ]; then
   [ "$ALLOY_OTLP_LISTEN_ADDRESS" = "172.17.0.1:4318" ]
+  [ "$VESTYY_OTLP_ENABLED" = true ]
+else
+  [ "$VESTYY_OTLP_ENABLED" = false ]
 fi
 [ "$1" = "./alloy-linux-amd64" ]
 [ "$2" = "run" ]

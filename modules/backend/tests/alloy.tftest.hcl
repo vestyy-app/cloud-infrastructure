@@ -165,6 +165,8 @@ run "continue_browser_traces_through_private_collector" {
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_SERVICE_NAME=\"vestyy-backend\"") &&
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_METRICS_EXPORTER=\"otlp\"") &&
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_LOGS_EXPORTER=\"otlp\"") &&
+      strcontains(local.alloy_bootstrap, "export VESTYY_OTLP_ENABLED=true") &&
+      strcontains(local.alloy_config, "source_labels = [\"__otlp_enabled\"]") &&
       !strcontains(local.env_exports, "Authorization") &&
       length(base64decode(aws_launch_template.this.user_data)) < 16384
     )

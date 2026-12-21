@@ -42,8 +42,8 @@ class AlloyFileDiscoveryTest(unittest.TestCase):
                 root = Path(directory)
                 app_log = root / "late-app.log"
                 template = (ROOT / "modules/backend/templates/config.alloy.tpl").read_text()
-                pipeline = 'loki.source.file "backend" {' + template.split(
-                    'loki.source.file "backend" {', 1
+                pipeline = 'discovery.relabel "backend_logs" {' + template.split(
+                    'discovery.relabel "backend_logs" {', 1
                 )[1].split('loki.source.file "bootstrap" {', 1)[0]
                 pipeline = pipeline.replace("/var/log/backend/app.log", str(app_log))
                 pipeline += 'loki.write "grafana_cloud_loki" {\n endpoint {\n url = "http://127.0.0.1:%d/loki/api/v1/push"\n }\n}\n' % sink.server_port

@@ -180,11 +180,7 @@ declare "journal_module" {
   }
 }
 
-loki.source.file "backend" {
-  file_match {
-    enabled     = true
-    sync_period = "10s"
-  }
+discovery.relabel "backend_logs" {
   targets = [{
     __path__ = "/var/log/backend/app.log",
     job      = "vestyy/backend",
@@ -192,7 +188,26 @@ loki.source.file "backend" {
     log_type = "application",
     env      = sys.env("VESTYY_ENV"),
     instance = constants.hostname,
+    __otlp_enabled = sys.env("VESTYY_OTLP_ENABLED"),
   }]
+  // Drop application file targets when the Java agent exports OTLP logs.
+  rule {
+    source_labels = ["__otlp_enabled"]
+    regex         = "true"
+    action        = "drop"
+  }
+  rule {
+    regex  = "__otlp_enabled"
+    action = "labeldrop"
+  }
+}
+
+loki.source.file "backend" {
+  file_match {
+    enabled     = true
+    sync_period = "10s"
+  }
+  targets = discovery.relabel.backend_logs.output
   forward_to = [loki.process.backend.receiver]
 }
 

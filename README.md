@@ -439,7 +439,8 @@ alias; Alloy listens only on Docker's host bridge. Bootstrap appends
 same host identity detector order. Alloy batches all three signals and sends them
 to the Grafana Cloud OTLP endpoint with its existing host-only
 `GCLOUD_RW_API_KEY`. The token needs trace, metric and log write permissions.
-There is no application file-log collector duplicating the OTLP logs; CloudWatch
+The application file-log collector has no targets when OTLP is enabled, avoiding
+duplicate application logs; CloudWatch
 continues to forward backend files. See
 [backend OpenTelemetry rollout](docs/backend-tracing-rollout.md).
 
