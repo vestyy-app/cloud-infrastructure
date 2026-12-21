@@ -152,6 +152,10 @@ declare "journal_module" {
 }
 
 loki.source.file "backend" {
+  file_match {
+    enabled     = true
+    sync_period = "10s"
+  }
   targets = [{
     __path__ = "/var/log/backend/app.log",
     job      = "vestyy/backend",
@@ -180,6 +184,10 @@ loki.process "backend" {
 }
 
 loki.source.file "bootstrap" {
+  file_match {
+    enabled     = true
+    sync_period = "10s"
+  }
   targets = [{
     __path__ = "/var/log/cloud-init-output.log",
     job      = "vestyy/bootstrap",

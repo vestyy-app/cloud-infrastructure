@@ -88,3 +88,16 @@ Loki responses and healthy Alloy components. The CloudWatch agent was then
 stopped and disabled; the backend container remained running. Existing CloudWatch
 history was preserved. This live configuration update does not change the ASG
 launch template; the source update must complete its normal production rollout.
+
+## Delayed application file discovery fix
+
+After the next ASG replacement, the application source did not open `app.log`:
+Alloy started before the backend created that file, while bootstrap/system logs
+continued reaching Loki. Both file sources now enable built-in `file_match`
+with a 10-second rescan, so late-created files are found without a config reload.
+
+The regression was reproduced with the original configuration: a local Alloy
+process and fake Loki endpoint failed to deliver a file created after readiness.
+With discovery enabled, that same real-binary test passed. Set `ALLOY_BINARY` to
+run `scripts/tests/test_alloy_file_discovery.py`; no production credentials or
+Grafana endpoints are used. The live instance was reloaded with this fix.

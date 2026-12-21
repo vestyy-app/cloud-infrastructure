@@ -402,6 +402,8 @@ hostname instance labels and detected host IDs. Journal logs carry
 `log_type="application"`, `service="backend"` and `job="vestyy/backend"` labels.
 Java stack traces are grouped with their timestamped entry, and the application
 timestamp is preserved when it matches RFC3339. File collection follows rotation and stores read positions in Alloy's local state.
+Both file sources rescan every 10 seconds so files created after Alloy starts,
+including `app.log` during backend startup, are discovered automatically.
 Bootstrap output from `/var/log/cloud-init-output.log` carries
 `log_type="bootstrap"` and `job="vestyy/bootstrap"`.
 
@@ -443,6 +445,16 @@ snippet with the downloaded Alloy binary. Follow the repository apply policy for
 launch-template updates; deploying a new template triggers the existing ASG
 rolling refresh. Check the process, `alloy.log`, Fleet inventory and Grafana
 Explore after rollout. Install the Linux integration dashboards in Grafana separately.
+
+The delayed app-file regression can be exercised with a real Alloy binary:
+
+```bash
+ALLOY_BINARY=/path/to/alloy python3 -m unittest discover -s scripts/tests -p test_alloy_file_discovery.py -v
+```
+
+This starts a local collector and fake Loki endpoint, creates `app.log` after
+collector readiness, and checks that it is discovered and delivered. The test
+skips when `ALLOY_BINARY` is unset; it sends nothing to Grafana Cloud.
 
 ### Backend runtime
 
