@@ -170,7 +170,8 @@ variable "grafana_cloud" {
       can(regex("^[0-9]+$", var.grafana_cloud.logs_id)) &&
       startswith(var.grafana_cloud.token_arn, "arn:") &&
       can(regex("^https://[^/]+$", var.grafana_cloud.fleet_url)) &&
-      can(regex("^[0-9]+$", var.grafana_cloud.fleet_id))
+      can(regex("^[0-9]+$", var.grafana_cloud.fleet_id)) &&
+      length(trimspace(var.grafana_cloud.environment)) > 0
     )
     error_message = "Grafana requires HTTPS metrics/Loki push URLs, numeric tenant IDs, a secret ARN and Fleet Management URL/tenant ID."
   }

@@ -30,8 +30,9 @@ must allow `traces:write`, `metrics:write` and `logs:write`; it never enters the
 backend container. Queues/retries are bounded and memory-only.
 
 Existing host metrics, journal logs and CloudWatch file forwarding continue.
-There is no backend file collector in this Linux integration, so OTLP application
-logs are not sent to Grafana twice. Native OTLP log trace/span fields correlate
+Production's application file collector has no targets when OTLP is enabled,
+so application logs are not sent to Grafana twice. Bootstrap and journal logs
+continue through the existing file/journal collectors. Native OTLP log trace/span fields correlate
 request logs with traces. Parent-based sampling preserves incoming W3C context;
 all three signals being enabled does not mean every request is sampled or every
 business method is automatically instrumented.

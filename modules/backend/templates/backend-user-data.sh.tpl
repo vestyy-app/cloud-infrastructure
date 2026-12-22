@@ -3,12 +3,15 @@ set -euo pipefail
 
 # System setup
 yum update -y
-yum install -y docker awscli amazon-cloudwatch-agent
+yum install -y docker awscli
 systemctl enable --now docker
 
 # App log directory (mounted into the container at /logs)
 mkdir -p /var/log/backend
 chmod 777 /var/log/backend
+
+%{ if !grafana_enabled ~}
+yum install -y amazon-cloudwatch-agent
 
 # Start log forwarding before secret retrieval and container startup so bootstrap
 # failures are visible too. The quoted heredoc preserves the generated JSON.
@@ -19,6 +22,10 @@ systemctl enable amazon-cloudwatch-agent
 /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
   -a fetch-config -m ec2 -s \
   -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
+%{ endif ~}
+
+${alloy_bootstrap}
 
 # Fetch the allowlisted secrets from Secrets Manager using the instance profile.
 # Only secret names and their target environment-variable names are baked into
@@ -57,5 +64,3 @@ docker run -d \
 %{ endif ~}
   ${env_exports} \
   ${ecr_url}:${image_tag}
-
-${alloy_bootstrap}

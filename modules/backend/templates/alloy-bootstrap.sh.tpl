@@ -6,6 +6,19 @@ command -v unzip >/dev/null || yum install -y unzip
 mkdir -p /opt/grafana-alloy
 cd /opt/grafana-alloy
 
+# Host metadata is read from the machine and IMDSv2, without extra IAM grants.
+metadata_token=$(curl -fsS --connect-timeout 3 --max-time 10 -X PUT \
+  -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)
+identity_document=$(curl -fsS --connect-timeout 3 --max-time 10 \
+  -H "X-aws-ec2-metadata-token: $metadata_token" \
+  http://169.254.169.254/latest/dynamic/instance-identity/document)
+VESTYY_ENV=${jsonencode(grafana.environment)}
+VESTYY_OS_NAME=$(. /etc/os-release; printf '%s' "$PRETTY_NAME")
+VESTYY_INSTANCE_ID=$(printf '%s' "$identity_document" | python3 -c 'import json,sys; print(json.load(sys.stdin)["instanceId"])')
+VESTYY_LAUNCH_DATE=$(printf '%s' "$identity_document" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pendingTime"])')
+VESTYY_REGION=${jsonencode(region)}
+export VESTYY_ENV VESTYY_OS_NAME VESTYY_INSTANCE_ID VESTYY_LAUNCH_DATE VESTYY_REGION
+
 GCLOUD_RW_API_KEY="$(aws secretsmanager get-secret-value \
   --region ${jsonencode(region)} --secret-id ${jsonencode(grafana.token_arn)} \
   --query SecretString --output text)"
@@ -41,6 +54,7 @@ BACKEND_OTLP
 %{ endif ~}
 
 # This is the supplied run command, detached so cloud-init can finish.
+export VESTYY_OTLP_ENABLED=${jsonencode(otlp_enabled)}
 GCLOUD_FM_COLLECTOR_ID=$(hostname -s) \
   nohup ./alloy-linux-amd64 run ./config.alloy > ./alloy.log 2>&1 < /dev/null &
 unset GCLOUD_RW_API_KEY

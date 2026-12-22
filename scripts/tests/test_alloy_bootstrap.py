@@ -37,6 +37,7 @@ class AlloyBootstrapTest(unittest.TestCase):
                 "logs_id": "67890",
                 "fleet_url": "https://fleet.example.com",
                 "fleet_id": "13579",
+                "environment": "prod",
                 "token_arn": "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef",
             },
         }
@@ -69,13 +70,23 @@ class AlloyBootstrapTest(unittest.TestCase):
 [ "$GCLOUD_FM_POLL_FREQUENCY" = "60s" ]
 [ "$GCLOUD_FM_LOCAL_ATTRIBUTES" = "{}" ]
 [ "$ARCH" = "amd64" ]
+[ "$VESTYY_ENV" = "prod" ]
+[ "$VESTYY_INSTANCE_ID" = "i-0123456789abcdef0" ]
+[ "$VESTYY_LAUNCH_DATE" = "2026-12-21T13:00:00Z" ]
+[ -n "$VESTYY_OS_NAME" ]
 printf '// generated base config\\n' > config.alloy
 ''')
             scripts = {
                 "yum": "#!/bin/sh\nexit 0\n",
                 "docker": "#!/bin/sh\necho 172.17.0.1\n",
                 "aws": '#!/bin/sh\nprintf "%s\\n" "glc_fake_test_token"\nexit "$TEST_AWS_STATUS"\n',
-                "curl": '#!/bin/sh\ncat "$TEST_INSTALLER"\n',
+                "curl": '''#!/bin/sh
+case "$*" in
+ */latest/api/token) printf 'fake-imds-token' ;;
+ */latest/dynamic/instance-identity/document) printf '%s' '{"instanceId":"i-0123456789abcdef0","pendingTime":"2026-12-21T13:00:00Z"}' ;;
+ *) cat "$TEST_INSTALLER" ;;
+esac
+''',
                 "hostname": "#!/bin/sh\necho test-host\n",
                 "nohup": """#!/bin/sh
 set -eu
@@ -83,6 +94,9 @@ set -eu
 [ "$GCLOUD_FM_COLLECTOR_ID" = "test-host" ]
 if [ "$TEST_OTLP_ENABLED" = 1 ]; then
   [ "$ALLOY_OTLP_LISTEN_ADDRESS" = "172.17.0.1:4318" ]
+  [ "$VESTYY_OTLP_ENABLED" = true ]
+else
+  [ "$VESTYY_OTLP_ENABLED" = false ]
 fi
 [ "$1" = "./alloy-linux-amd64" ]
 [ "$2" = "run" ]

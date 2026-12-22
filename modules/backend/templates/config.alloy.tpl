@@ -2,6 +2,31 @@ discovery.relabel "integrations_node_exporter" {
   targets = prometheus.exporter.unix.integrations_node_exporter.targets
 
   rule {
+    target_label = "env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
+    target_label = "asserts_env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
+    target_label = "asserts_site"
+    replacement  = sys.env("VESTYY_REGION")
+  }
+  rule {
+    target_label = "os_name"
+    replacement  = sys.env("VESTYY_OS_NAME")
+  }
+  rule {
+    target_label = "instance_id"
+    replacement  = sys.env("VESTYY_INSTANCE_ID")
+  }
+  rule {
+    target_label = "launch_date"
+    replacement  = sys.env("VESTYY_LAUNCH_DATE")
+  }
+
+  rule {
     target_label = "instance"
     replacement  = constants.hostname
   }
@@ -98,6 +123,14 @@ otelcol.exporter.prometheus "integrations_node_exporter" {
 loki.relabel "integrations_node_exporter" {
   forward_to = [loki.write.grafana_cloud_loki.receiver]
   rule {
+    target_label = "env"
+    replacement  = sys.env("VESTYY_ENV")
+  }
+  rule {
+    target_label = "log_type"
+    replacement  = "system"
+  }
+  rule {
     target_label = "job"
     replacement  = "integrations/node_exporter"
   }
@@ -145,4 +178,68 @@ declare "journal_module" {
   loki.process "default" {
       forward_to    = argument.forward_to.value
   }
+}
+
+discovery.relabel "backend_logs" {
+  targets = [{
+    __path__ = "/var/log/backend/app.log",
+    job      = "vestyy/backend",
+    service  = "backend",
+    log_type = "application",
+    env      = sys.env("VESTYY_ENV"),
+    instance = constants.hostname,
+    __otlp_enabled = sys.env("VESTYY_OTLP_ENABLED"),
+  }]
+  // Drop application file targets when the Java agent exports OTLP logs.
+  rule {
+    source_labels = ["__otlp_enabled"]
+    regex         = "true"
+    action        = "drop"
+  }
+  rule {
+    regex  = "__otlp_enabled"
+    action = "labeldrop"
+  }
+}
+
+loki.source.file "backend" {
+  file_match {
+    enabled     = true
+    sync_period = "10s"
+  }
+  targets = discovery.relabel.backend_logs.output
+  forward_to = [loki.process.backend.receiver]
+}
+
+loki.process "backend" {
+  stage.multiline {
+    firstline     = "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    max_wait_time = "3s"
+    max_lines     = 256
+  }
+  stage.regex {
+    expression = "^(?P<timestamp>\\S+)"
+  }
+  stage.timestamp {
+    source            = "timestamp"
+    format            = "RFC3339Nano"
+    action_on_failure = "skip"
+  }
+  forward_to = [loki.write.grafana_cloud_loki.receiver]
+}
+
+loki.source.file "bootstrap" {
+  file_match {
+    enabled     = true
+    sync_period = "10s"
+  }
+  targets = [{
+    __path__ = "/var/log/cloud-init-output.log",
+    job      = "vestyy/bootstrap",
+    service  = "backend",
+    log_type = "bootstrap",
+    env      = sys.env("VESTYY_ENV"),
+    instance = constants.hostname,
+  }]
+  forward_to = [loki.write.grafana_cloud_loki.receiver]
 }

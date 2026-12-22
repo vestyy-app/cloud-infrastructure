@@ -31,6 +31,7 @@ run "collect_local_host_and_logs_with_separate_credentials" {
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
       fleet_url   = "https://fleet.example.com"
       fleet_id    = "13579"
+      environment = "prod"
     }
   }
 
@@ -60,11 +61,19 @@ run "collect_local_host_and_logs_with_separate_credentials" {
       strcontains(local.alloy_config, "prometheus.remote_write.metrics_service.receiver") &&
       strcontains(local.alloy_config, "loki.write.grafana_cloud_loki.receiver") &&
       strcontains(local.alloy_config, "loki.source.journal \"default\"") &&
+      strcontains(local.alloy_config, "log_type = \"application\"") &&
+      strcontains(local.alloy_config, "replacement  = \"system\"") &&
+      strcontains(local.alloy_config, "/var/log/backend/app.log") &&
+      strcontains(local.alloy_config, "stage.multiline") &&
+      strcontains(local.alloy_config, "format            = \"RFC3339Nano\"") &&
+      strcontains(local.alloy_config, "log_type = \"bootstrap\"") &&
+      strcontains(local.alloy_config, "/var/log/cloud-init-output.log") &&
+      !strcontains(base64decode(aws_launch_template.this.user_data), "amazon-cloudwatch-agent") &&
       !strcontains(local.alloy_config, "prometheus.remote_write ") &&
       !strcontains(local.alloy_config, "loki.write ") &&
       !strcontains(local.alloy_config, "local.file ")
     )
-    error_message = "Append the supplied Linux integration to the installer's generated destinations without custom collection or duplicate exporters."
+    error_message = "Append the supplied Linux integration to the installer's generated destinations with separate system, application and bootstrap streams and no duplicate exporters."
   }
 
 }
@@ -81,6 +90,7 @@ run "reject_insecure_ingestion" {
       token_arn   = "arn:aws:secretsmanager:ca-central-1:123456789012:secret:PROD/GRAFANA_ALLOY_TOKEN-abcdef"
       fleet_url   = "https://fleet.example.com"
       fleet_id    = "13579"
+      environment = "prod"
     }
   }
 
@@ -155,6 +165,8 @@ run "continue_browser_traces_through_private_collector" {
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_SERVICE_NAME=\"vestyy-backend\"") &&
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_METRICS_EXPORTER=\"otlp\"") &&
       strcontains(base64decode(aws_launch_template.this.user_data), "OTEL_LOGS_EXPORTER=\"otlp\"") &&
+      strcontains(local.alloy_bootstrap, "export VESTYY_OTLP_ENABLED=true") &&
+      strcontains(local.alloy_config, "source_labels = [\"__otlp_enabled\"]") &&
       !strcontains(local.env_exports, "Authorization") &&
       length(base64decode(aws_launch_template.this.user_data)) < 16384
     )
