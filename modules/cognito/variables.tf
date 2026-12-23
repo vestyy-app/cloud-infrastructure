@@ -6,7 +6,7 @@ variable "name" {
 variable "password_min_length" {
   description = "Minimum password length."
   type        = number
-  default     = 12
+  default     = 8
 }
 
 variable "mfa_configuration" {

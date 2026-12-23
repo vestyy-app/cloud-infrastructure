@@ -12,10 +12,10 @@ resource "aws_cognito_user_pool" "this" {
 
   password_policy {
     minimum_length    = var.password_min_length
-    require_lowercase = true
-    require_uppercase = true
-    require_numbers   = true
-    require_symbols   = true
+    require_lowercase = false
+    require_uppercase = false
+    require_numbers   = false
+    require_symbols   = false
   }
 
   account_recovery_setting {
